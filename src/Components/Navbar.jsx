@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -14,6 +15,7 @@ export default function Navbar() {
     { name: "Home", href: "/" },
     { name: "About", href: "/about" },
     { name: "Projects", href: "/projects" },
+    { name: "Academic", href: "/academic" },
     { name: "Contact", href: "/contact" },
   ];
 
@@ -51,7 +53,8 @@ export default function Navbar() {
         <div className="hidden md:flex items-center gap-10">
           {navLinks.map((link) => {
             const isActive =
-              pathname?.replace(/\/$/, "") === link.href.replace(/\/$/, "");
+              pathname?.replace(/\/$/, "") ===
+              link.href.replace(/\/$/, "");
 
             return (
               <Link
@@ -72,7 +75,11 @@ export default function Navbar() {
                       absolute left-0 -bottom-1 h-[2px]
                       bg-blue-600 dark:bg-white
                       transition-all duration-300
-                      ${isActive ? "w-full" : "w-0 group-hover:w-full"}
+                      ${
+                        isActive
+                          ? "w-full"
+                          : "w-0 group-hover:w-full"
+                      }
                     `}
                   />
 
@@ -116,9 +123,10 @@ export default function Navbar() {
               transition-all duration-300
               hover:scale-105
             "
+            aria-label="Toggle navigation menu"
+            aria-expanded={isOpen}
           >
             <div className="relative w-5 h-4">
-
               <span
                 className={`
                   absolute top-0 left-0 w-full h-[2px]
@@ -145,7 +153,6 @@ export default function Navbar() {
                   ${isOpen ? "-rotate-45 bottom-[6px]" : ""}
                 `}
               />
-
             </div>
           </button>
         </div>
@@ -167,10 +174,10 @@ export default function Navbar() {
             "
           >
             <div className="px-6 py-6 flex flex-col gap-3">
-
               {navLinks.map((link) => {
                 const isActive =
-                  pathname?.replace(/\/$/, "") === link.href.replace(/\/$/, "");
+                  pathname?.replace(/\/$/, "") ===
+                  link.href.replace(/\/$/, "");
 
                 return (
                   <Link
@@ -202,3 +209,4 @@ export default function Navbar() {
     </nav>
   );
 }
+

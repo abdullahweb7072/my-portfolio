@@ -3,6 +3,7 @@ import "./globals.css";
 import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import Navbar from "@/Components/Navbar";
 import ThemeProvider from "@/Components/ThemeProvider";
+import { AccentProvider } from "@/Components/AccentProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -65,16 +66,16 @@ export default function RootLayout({ children }) {
           defaultTheme="light"
           enableSystem={false}
         >
+          <AccentProvider>
+            {/* Navbar now contains ThemeToggle */}
+            <Navbar />
 
-          {/* Navbar now contains ThemeToggle */}
-          <Navbar />
+            <main className="pt-24">
+              {children}
+            </main>
 
-          <main className="pt-24">
-            {children}
-          </main>
-
-          <Footer />
-
+            <Footer />
+          </AccentProvider>
         </ThemeProvider>
       </body>
     </html>

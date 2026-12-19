@@ -7,6 +7,133 @@ import gsap from "gsap";
 
 import ThemeToggle from "@/Components/ThemeToggle";
 
+/* ============================================================
+   FALLING STARS BACKGROUND COMPONENT
+============================================================ */
+function FallingStars() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animationFrameId;
+
+    const handleResize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const width = window.innerWidth;
+      const height = Math.max(
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+
+      ctx.scale(dpr, dpr);
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+
+    const stars = [];
+    const starCount = 35;
+
+    const createStar = () => {
+      const angle = Math.PI / 4;
+      const speed = Math.random() * 4 + 2.5;
+      const docHeight = Math.max(
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+      const docWidth = window.innerWidth;
+
+      return {
+        x: Math.random() * docWidth * 1.3 - docWidth * 0.3,
+        y: Math.random() * -200,
+        length: Math.random() * 90 + 40,
+        speed,
+        opacity: Math.random() * 0.75 + 0.25,
+        dx: Math.cos(angle) * speed,
+        dy: Math.sin(angle) * speed,
+        size: Math.random() * 1.5 + 0.5,
+      };
+    };
+
+    const initialHeight = Math.max(
+      document.documentElement.scrollHeight,
+      window.innerHeight
+    );
+    for (let i = 0; i < starCount; i++) {
+      const star = createStar();
+      star.y = Math.random() * initialHeight;
+      stars.push(star);
+    }
+
+    const render = () => {
+      const currentWidth = window.innerWidth;
+      const currentHeight = Math.max(
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+
+      ctx.clearRect(0, 0, currentWidth, currentHeight);
+
+      stars.forEach((star, index) => {
+        star.x += star.dx;
+        star.y += star.dy;
+
+        const tailX = star.x - star.length * Math.cos(Math.PI / 4);
+        const tailY = star.y - star.length * Math.sin(Math.PI / 4);
+
+        const gradient = ctx.createLinearGradient(star.x, star.y, tailX, tailY);
+        gradient.addColorStop(0, `rgba(147, 197, 253, ${star.opacity})`);
+        gradient.addColorStop(1, "rgba(147, 197, 253, 0)");
+
+        ctx.beginPath();
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = star.size;
+        ctx.lineCap = "round";
+        ctx.moveTo(star.x, star.y);
+        ctx.lineTo(tailX, tailY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
+        ctx.fill();
+
+        if (star.y > currentHeight + 100 || star.x > currentWidth + 100) {
+          stars[index] = createStar();
+        }
+      });
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    render();
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none absolute inset-0 z-0"
+    />
+  );
+}
+
+/* ============================================================
+   MAIN PROJECTS PAGE COMPONENT
+============================================================ */
 export default function ProjectsPage() {
   const titleRef = useRef(null);
   const cardsRef = useRef([]);
@@ -43,41 +170,46 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      gsap.fromTo(
-        titleRef.current,
-        {
-          opacity: 0,
-          y: -80,
-          filter: "blur(20px)",
-        },
-        {
-          opacity: 1,
-          y: 0,
-          filter: "blur(0px)",
-          duration: 1.4,
-          ease: "power4.out",
-        }
-      );
+      if (titleRef.current) {
+        gsap.fromTo(
+          titleRef.current,
+          {
+            opacity: 0,
+            y: -80,
+            filter: "blur(20px)",
+          },
+          {
+            opacity: 1,
+            y: 0,
+            filter: "blur(0px)",
+            duration: 1.4,
+            ease: "power4.out",
+          }
+        );
+      }
 
-      gsap.fromTo(
-        cardsRef.current,
-        {
-          opacity: 0,
-          y: 100,
-          scale: 0.88,
-          rotateX: 12,
-        },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          rotateX: 0,
-          duration: 1.15,
-          stagger: 0.16,
-          ease: "power4.out",
-          delay: 0.25,
-        }
-      );
+      const validCards = cardsRef.current.filter(Boolean);
+      if (validCards.length > 0) {
+        gsap.fromTo(
+          validCards,
+          {
+            opacity: 0,
+            y: 100,
+            scale: 0.88,
+            rotateX: 12,
+          },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            rotateX: 0,
+            duration: 1.15,
+            stagger: 0.16,
+            ease: "power4.out",
+            delay: 0.25,
+          }
+        );
+      }
     });
 
     return () => ctx.revert();
@@ -86,15 +218,9 @@ export default function ProjectsPage() {
   return (
     <>
       <section className="relative min-h-screen overflow-hidden bg-transparent px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
-        {/* ============================================================
-            THEME TOGGLE
-        ============================================================ */}
+        <FallingStars />
 
         <ThemeToggle />
-
-        {/* ============================================================
-            BACKGROUND GRID
-        ============================================================ */}
 
         <div
           className="
@@ -107,10 +233,6 @@ export default function ProjectsPage() {
             bg-[size:80px_80px]
           "
         />
-
-        {/* ============================================================
-            BACKGROUND GLOWS
-        ============================================================ */}
 
         <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
           <div
@@ -157,24 +279,13 @@ export default function ProjectsPage() {
           />
         </div>
 
-        {/* ============================================================
-            MAIN CONTENT
-        ============================================================ */}
-
         <div className="relative z-10 mx-auto max-w-7xl">
-          {/* ==========================================================
-              HEADER
-          ========================================================== */}
-
           <motion.div
             ref={titleRef}
             className="mb-20 text-center opacity-0 sm:mb-24"
           >
-            {/* Small label */}
-
             <div className="mb-7 flex items-center justify-center gap-3">
               <span className="h-px w-8 bg-blue-500/60 sm:w-12" />
-
               <span
                 className="
                   text-[10px]
@@ -188,11 +299,8 @@ export default function ProjectsPage() {
               >
                 Selected Work
               </span>
-
               <span className="h-px w-8 bg-blue-500/60 sm:w-12" />
             </div>
-
-            {/* Main heading */}
 
             <h1
               className="
@@ -209,7 +317,6 @@ export default function ProjectsPage() {
             >
               Elite
               <br />
-
               <span
                 className="
                   bg-gradient-to-r
@@ -227,8 +334,6 @@ export default function ProjectsPage() {
               </span>
             </h1>
 
-            {/* Description */}
-
             <p
               className="
                 mx-auto
@@ -244,14 +349,10 @@ export default function ProjectsPage() {
               "
             >
               A collection of immersive digital experiences, modern
-              applications and cinematic interfaces crafted with
-              performance, usability and aesthetics in mind.
+              applications and cinematic interfaces crafted with performance,
+              usability and aesthetics in mind.
             </p>
           </motion.div>
-
-          {/* ==========================================================
-              PROJECT GRID
-          ========================================================== */}
 
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3 lg:gap-9">
             {projects.map((project, index) => (
@@ -289,10 +390,6 @@ export default function ProjectsPage() {
                   dark:shadow-[0_25px_90px_rgba(0,0,0,0.38)]
                 "
               >
-                {/* ====================================================
-                    HOVER BORDER
-                ==================================================== */}
-
                 <div
                   className="
                     pointer-events-none
@@ -320,27 +417,12 @@ export default function ProjectsPage() {
                   "
                 />
 
-                {/* ====================================================
-                    CARD CONTENT WRAPPER
-                ==================================================== */}
-
                 <div className="relative z-10">
-                  {/* ==================================================
-                      IMAGE
-                  ================================================== */}
-
                   <div className="relative h-[270px] overflow-hidden sm:h-[300px]">
-                    {/* Image */}
-
                     <motion.div
                       className="h-full w-full"
-                      whileHover={{
-                        scale: 1.08,
-                      }}
-                      transition={{
-                        duration: 0.8,
-                        ease: "easeOut",
-                      }}
+                      whileHover={{ scale: 1.08 }}
+                      transition={{ duration: 0.8, ease: "easeOut" }}
                     >
                       <Image
                         src={project.image}
@@ -348,255 +430,59 @@ export default function ProjectsPage() {
                         fill
                         priority={index === 0}
                         sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="
-                          object-cover
-                          transition-transform
-                          duration-700
-                        "
+                        className="object-cover transition-transform duration-700"
                       />
                     </motion.div>
 
-                    {/* Dark gradient */}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/40 to-transparent" />
 
-                    <div
-                      className="
-                        pointer-events-none
-                        absolute
-                        inset-0
-                        bg-gradient-to-t
-                        from-black/80
-                        via-black/20
-                        to-transparent
-                      "
-                    />
-
-                    {/* Top gradient */}
-
-                    <div
-                      className="
-                        pointer-events-none
-                        absolute
-                        inset-x-0
-                        top-0
-                        h-32
-                        bg-gradient-to-b
-                        from-black/40
-                        to-transparent
-                      "
-                    />
-
-                    {/* =================================================
-                        PROJECT NUMBER
-                    ================================================= */}
-
-                    <div
-                      className="
-                        absolute
-                        left-5
-                        top-5
-                        flex
-                        h-10
-                        min-w-10
-                        items-center
-                        justify-center
-                        rounded-full
-                        border
-                        border-white/20
-                        bg-black/25
-                        px-3
-                        text-xs
-                        font-semibold
-                        tracking-[0.2em]
-                        text-white
-                        backdrop-blur-xl
-                      "
-                    >
+                    <div className="absolute left-5 top-5 flex h-10 min-w-10 items-center justify-center rounded-full border border-white/20 bg-black/25 px-3 text-xs font-semibold tracking-[0.2em] text-white backdrop-blur-xl">
                       {project.number}
                     </div>
 
-                    {/* =================================================
-                        IMAGE TITLE
-                    ================================================= */}
-
                     <div className="absolute bottom-5 left-5 right-5">
-                      <p
-                        className="
-                          mb-1
-                          text-[10px]
-                          font-semibold
-                          uppercase
-                          tracking-[0.25em]
-                          text-white/60
-                        "
-                      >
+                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-white/60">
                         Featured Project
                       </p>
-
-                      <h2
-                        className="
-                          text-3xl
-                          font-bold
-                          tracking-tight
-                          text-white
-                        "
-                      >
+                      <h2 className="text-3xl font-bold tracking-tight text-white">
                         {project.title}
                       </h2>
                     </div>
 
-                    {/* =================================================
-                        IMAGE SHINE
-                    ================================================= */}
-
-                    <div
-                      className="
-                        pointer-events-none
-                        absolute
-                        left-[-130%]
-                        top-0
-                        h-full
-                        w-[100%]
-                        rotate-12
-                        bg-gradient-to-r
-                        from-transparent
-                        via-white/20
-                        to-transparent
-                        transition-all
-                        duration-1000
-                        group-hover:left-[130%]
-                      "
-                    />
+                    <div className="pointer-events-none absolute left-[-130%] top-0 h-full w-[100%] rotate-12 bg-gradient-to-r from-transparent via-white/20 to-transparent transition-all duration-1000 group-hover:left-[130%]" />
                   </div>
 
-                  {/* ==================================================
-                      CARD CONTENT
-                  ================================================== */}
-
                   <div className="p-6 sm:p-7">
-                    {/* Description */}
-
-                    <p
-                      className="
-                        min-h-[72px]
-                        text-sm
-                        leading-7
-                        text-[var(--foreground)]
-                        opacity-65
-                        dark:text-white
-                      "
-                    >
+                    <p className="min-h-[72px] text-sm leading-7 text-[var(--foreground)] opacity-65 dark:text-white">
                       {project.description}
                     </p>
-
-                    {/* =================================================
-                        TECH STACK
-                    ================================================= */}
 
                     <div className="mt-5 flex flex-wrap gap-2">
                       {project.tech.map((technology) => (
                         <span
                           key={technology}
-                          className="
-                            rounded-full
-                            border
-                            border-blue-200
-                            bg-blue-50
-                            px-3
-                            py-1.5
-                            text-[10px]
-                            font-semibold
-                            tracking-wide
-                            text-blue-700
-                            backdrop-blur-xl
-                            transition-all
-                            duration-300
-                            group-hover:border-blue-300
-                            dark:border-white/10
-                            dark:bg-white/[0.06]
-                            dark:text-white/80
-                            dark:group-hover:border-blue-400/30
-                          "
+                          className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[10px] font-semibold tracking-wide text-blue-700 backdrop-blur-xl transition-all duration-300 group-hover:border-blue-300 dark:border-white/10 dark:bg-white/[0.06] dark:text-white/80 dark:group-hover:border-blue-400/30"
                         >
                           {technology}
                         </span>
                       ))}
                     </div>
 
-                    {/* =================================================
-                        DIVIDER
-                    ================================================= */}
-
                     <div className="my-6 h-px bg-slate-200/70 dark:bg-white/[0.07]" />
-
-                    {/* =================================================
-                        LIVE BUTTON
-                    ================================================= */}
 
                     <motion.a
                       href={project.live}
                       target="_blank"
                       rel="noopener noreferrer"
-                      whileHover={{
-                        scale: 1.025,
-                        y: -2,
-                      }}
-                      whileTap={{
-                        scale: 0.97,
-                      }}
-                      className="
-                        group/button
-                        relative
-                        flex
-                        w-full
-                        items-center
-                        justify-center
-                        gap-3
-                        overflow-hidden
-                        rounded-2xl
-                        bg-gradient-to-r
-                        from-[#003366]
-                        via-blue-600
-                        to-indigo-600
-                        px-5
-                        py-4
-                        text-sm
-                        font-semibold
-                        text-white
-                        shadow-[0_10px_45px_rgba(37,99,235,0.30)]
-                        transition-all
-                        duration-500
-                        hover:shadow-[0_15px_60px_rgba(37,99,235,0.50)]
-                      "
+                      whileHover={{ scale: 1.025, y: -2 }}
+                      whileTap={{ scale: 0.97 }}
+                      className="group/button relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#003366] via-blue-600 to-indigo-600 px-5 py-4 text-sm font-semibold text-white shadow-[0_10px_45px_rgba(37,99,235,0.30)] transition-all duration-500 hover:shadow-[0_15px_60px_rgba(37,99,235,0.50)]"
                     >
-                      {/* Button shine */}
-
-                      <span
-                        className="
-                          pointer-events-none
-                          absolute
-                          left-[-120%]
-                          top-0
-                          h-full
-                          w-[120%]
-                          rotate-12
-                          bg-gradient-to-r
-                          from-transparent
-                          via-white/25
-                          to-transparent
-                          transition-all
-                          duration-1000
-                          group-hover/button:left-[120%]
-                        "
-                      />
-
-                      <span className="relative z-10">
-                        View Live Project
-                      </span>
-
+                      <span className="pointer-events-none absolute left-[-120%] top-0 h-full w-[120%] rotate-12 bg-gradient-to-r from-transparent via-white/25 to-transparent transition-all duration-1000 group-hover/button:left-[120%]" />
+                      <span className="relative z-10">View Live Project</span>
                       <motion.span
-                        animate={{
-                          x: [0, 5, 0],
-                        }}
+                        animate={{ x: [0, 5, 0] }}
                         transition={{
                           repeat: Infinity,
                           duration: 1.5,
@@ -613,45 +499,18 @@ export default function ProjectsPage() {
             ))}
           </div>
 
-          {/* ==========================================================
-              BOTTOM STATEMENT
-          ========================================================== */}
-
           <motion.div
-            initial={{
-              opacity: 0,
-              y: 30,
-            }}
-            whileInView={{
-              opacity: 1,
-              y: 0,
-            }}
-            viewport={{
-              once: true,
-              amount: 0.3,
-            }}
-            transition={{
-              duration: 0.8,
-            }}
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.8 }}
             className="mt-20 text-center sm:mt-24"
           >
             <div className="mx-auto flex max-w-xl items-center justify-center gap-4">
               <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-
-              <span
-                className="
-                  text-[10px]
-                  font-medium
-                  uppercase
-                  tracking-[0.3em]
-                  text-[var(--foreground)]
-                  opacity-40
-                  dark:text-white
-                "
-              >
+              <span className="text-[10px] font-medium uppercase tracking-[0.3em] text-[var(--foreground)] opacity-40 dark:text-white">
                 More coming soon
               </span>
-
               <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
             </div>
           </motion.div>

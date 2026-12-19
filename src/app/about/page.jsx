@@ -2,10 +2,131 @@
 
 import { motion } from "framer-motion";
 import Image from "next/image";
+import { useEffect, useRef } from "react";
 import CountUp from "react-countup";
 
 import ThemeToggle from "@/Components/ThemeToggle";
 
+/* ============================================================
+   FLOATING PARTICLES BACKGROUND COMPONENT
+============================================================ */
+function FloatingParticles() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animationFrameId;
+
+    const handleResize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const width = window.innerWidth;
+      const height = Math.max(
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+
+      ctx.scale(dpr, dpr);
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+
+    const particleCount = 45;
+    const particles = [];
+
+    const createParticle = () => {
+      const docWidth = window.innerWidth;
+      const docHeight = Math.max(
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+
+      return {
+        x: Math.random() * docWidth,
+        y: Math.random() * docHeight,
+        radius: Math.random() * 2 + 1,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: (Math.random() - 0.5) * 0.4,
+        opacity: Math.random() * 0.5 + 0.2,
+      };
+    };
+
+    for (let i = 0; i < particleCount; i++) {
+      particles.push(createParticle());
+    }
+
+    const render = () => {
+      const width = window.innerWidth;
+      const height = Math.max(
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Draw particle connections
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist < 130) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(99, 102, 241, ${0.15 * (1 - dist / 130)})`;
+            ctx.lineWidth = 0.6;
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Draw and update particles
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(99, 102, 241, ${p.opacity})`;
+        ctx.fill();
+      });
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    render();
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none absolute inset-0 z-0"
+    />
+  );
+}
+
+/* ============================================================
+   MAIN ABOUT PAGE COMPONENT
+============================================================ */
 export default function AboutPage() {
   const skills = [
     "React",
@@ -79,12 +200,16 @@ export default function AboutPage() {
           duration-500
         "
       >
+        {/* ============================================================
+            PARTICLES BACKGROUND ANIMATION
+        ============================================================ */}
+        <FloatingParticles />
+
         <ThemeToggle />
 
         {/* ============================================================
             BACKGROUND GRID
         ============================================================ */}
-
         <div
           className="
             pointer-events-none
@@ -102,13 +227,10 @@ export default function AboutPage() {
         {/* ============================================================
             MAIN CONTENT
         ============================================================ */}
-
         <div className="relative z-10 mx-auto max-w-7xl">
-
           {/* ============================================================
               HERO
           ============================================================ */}
-
           <motion.div
             initial={{
               opacity: 0,
@@ -164,16 +286,14 @@ export default function AboutPage() {
                 md:text-lg
               "
             >
-              Full-stack developer building modern, scalable and
-              interactive digital experiences from the interface
-              to the database.
+              Full-stack developer building modern, scalable and interactive
+              digital experiences from the interface to the database.
             </p>
           </motion.div>
 
           {/* ============================================================
               ABOUT GRID
           ============================================================ */}
-
           <div
             className="
               grid
@@ -183,11 +303,7 @@ export default function AboutPage() {
               lg:gap-28
             "
           >
-
-            {/* ========================================================
-                PROFILE IMAGE
-            ======================================================== */}
-
+            {/* PROFILE IMAGE */}
             <motion.div
               initial={{
                 opacity: 0,
@@ -212,11 +328,6 @@ export default function AboutPage() {
                   lg:w-[360px]
                 "
               >
-
-                {/* ====================================================
-                    PROFILE CARD
-                ==================================================== */}
-
                 <motion.div
                   whileHover={{
                     y: -8,
@@ -237,29 +348,20 @@ export default function AboutPage() {
                     z-10
                     overflow-hidden
                     rounded-[36px]
-
                     border
                     border-slate-200/80
                     dark:border-white/[0.10]
-
                     bg-white/80
                     dark:bg-slate-900/90
-
                     shadow-[0_25px_70px_rgba(15,23,42,0.10)]
                     dark:shadow-[0_25px_70px_rgba(0,0,0,0.55)]
-
                     backdrop-blur-2xl
-
                     transition-all
                     duration-500
-
                     hover:border-slate-300
                     dark:hover:border-white/[0.16]
                   "
                 >
-
-                  {/* Top Accent */}
-
                   <div
                     className="
                       absolute
@@ -276,10 +378,6 @@ export default function AboutPage() {
                       dark:via-white/40
                     "
                   />
-
-                  {/* ==================================================
-                      IMAGE
-                  ================================================== */}
 
                   <div
                     className="
@@ -315,8 +413,6 @@ export default function AboutPage() {
                       />
                     </motion.div>
 
-                    {/* Image Overlay */}
-
                     <div
                       className="
                         absolute
@@ -327,8 +423,6 @@ export default function AboutPage() {
                         to-transparent
                       "
                     />
-
-                    {/* Image Information */}
 
                     <div
                       className="
@@ -364,8 +458,6 @@ export default function AboutPage() {
                       </h2>
                     </div>
 
-                    {/* Shine */}
-
                     <div
                       className="
                         pointer-events-none
@@ -386,10 +478,6 @@ export default function AboutPage() {
                       "
                     />
                   </div>
-
-                  {/* ==================================================
-                      CARD FOOTER
-                  ================================================== */}
 
                   <div
                     className="
@@ -434,23 +522,17 @@ export default function AboutPage() {
                         items-center
                         justify-center
                         rounded-full
-
                         border
                         border-slate-200
                         dark:border-white/[0.10]
-
                         bg-slate-100
                         dark:bg-white/[0.04]
-
                         text-[var(--foreground)]
-
                         transition-all
                         duration-300
-
                         group-hover:border-[var(--primary)]/30
                         group-hover:bg-[var(--primary)]/10
                         group-hover:text-[var(--primary)]
-
                         dark:group-hover:bg-blue-400/[0.08]
                         dark:group-hover:text-blue-400
                       "
@@ -460,10 +542,7 @@ export default function AboutPage() {
                   </div>
                 </motion.div>
 
-                {/* ====================================================
-                    STATUS BADGE
-                ==================================================== */}
-
+                {/* STATUS BADGE */}
                 <motion.div
                   initial={{
                     opacity: 0,
@@ -485,27 +564,20 @@ export default function AboutPage() {
                     -top-6
                     z-30
                     rounded-2xl
-
                     border
                     border-slate-200/80
                     dark:border-white/[0.10]
-
                     bg-white/90
                     dark:bg-slate-900/90
-
                     px-5
                     py-3
-
                     shadow-[0_15px_45px_rgba(15,23,42,0.10)]
                     dark:shadow-[0_15px_45px_rgba(0,0,0,0.55)]
-
                     backdrop-blur-2xl
-
                     md:-right-10
                   "
                 >
                   <div className="flex items-center gap-3">
-
                     <span className="relative flex h-3 w-3">
                       <span
                         className="
@@ -519,7 +591,6 @@ export default function AboutPage() {
                           opacity-60
                         "
                       />
-
                       <span
                         className="
                           relative
@@ -552,14 +623,10 @@ export default function AboutPage() {
                         Building digital products
                       </p>
                     </div>
-
                   </div>
                 </motion.div>
 
-                {/* ====================================================
-                    BOTTOM BADGE
-                ==================================================== */}
-
+                {/* BOTTOM BADGE */}
                 <motion.div
                   initial={{
                     opacity: 0,
@@ -579,24 +646,17 @@ export default function AboutPage() {
                     -left-5
                     z-30
                     rounded-2xl
-
                     border
                     border-slate-200/80
                     dark:border-white/[0.10]
-
                     bg-white/90
                     dark:bg-slate-900/90
-
                     px-4
                     py-3
-
                     text-[var(--foreground)]
-
                     shadow-[0_15px_40px_rgba(15,23,42,0.10)]
                     dark:shadow-[0_15px_40px_rgba(0,0,0,0.55)]
-
                     backdrop-blur-2xl
-
                     md:-left-8
                   "
                 >
@@ -604,14 +664,10 @@ export default function AboutPage() {
                     Full Stack • PERN
                   </p>
                 </motion.div>
-
               </div>
             </motion.div>
 
-            {/* ========================================================
-                ABOUT TEXT
-            ======================================================== */}
-
+            {/* ABOUT TEXT */}
             <motion.div
               initial={{
                 opacity: 0,
@@ -628,9 +684,6 @@ export default function AboutPage() {
               }}
               className="space-y-7"
             >
-
-              {/* Label */}
-
               <div>
                 <p
                   className="
@@ -656,7 +709,6 @@ export default function AboutPage() {
                   "
                 >
                   I build from the
-
                   <span
                     className="
                       block
@@ -666,7 +718,6 @@ export default function AboutPage() {
                       to-purple-600
                       bg-clip-text
                       text-transparent
-
                       dark:from-blue-400
                       dark:via-indigo-400
                       dark:to-purple-400
@@ -676,8 +727,6 @@ export default function AboutPage() {
                   </span>
                 </h2>
               </div>
-
-              {/* Paragraph 1 */}
 
               <p
                 className="
@@ -695,11 +744,9 @@ export default function AboutPage() {
                 <strong className="text-[var(--foreground)]">
                   Full-Stack Developer
                 </strong>{" "}
-                focused on building modern, scalable and interactive
-                web applications.
+                focused on building modern, scalable and interactive web
+                applications.
               </p>
-
-              {/* Paragraph 2 */}
 
               <p
                 className="
@@ -709,16 +756,14 @@ export default function AboutPage() {
                   md:text-lg
                 "
               >
-                My development journey covers both the frontend and
-                backend. I work with{" "}
+                My development journey covers both the frontend and backend. I
+                work with{" "}
                 <strong className="text-[var(--foreground)]">
                   React, Next.js, Node.js and Express
                 </strong>{" "}
-                to create complete web experiences rather than
-                focusing on only one side of the application.
+                to create complete web experiences rather than focusing on only
+                one side of the application.
               </p>
-
-              {/* Paragraph 3 */}
 
               <p
                 className="
@@ -732,11 +777,9 @@ export default function AboutPage() {
                 <strong className="text-[var(--foreground)]">
                   PostgreSQL, Prisma and REST APIs
                 </strong>
-                , while also building real-time functionality with
-                technologies such as Socket.IO.
+                , while also building real-time functionality with technologies
+                such as Socket.IO.
               </p>
-
-              {/* Paragraph 4 */}
 
               <p
                 className="
@@ -746,18 +789,14 @@ export default function AboutPage() {
                   md:text-lg
                 "
               >
-                I enjoy the entire development process — from
-                designing polished interfaces and implementing
-                animations to creating APIs, managing databases and
-                connecting everything into one complete product.
+                I enjoy the entire development process — from designing
+                polished interfaces and implementing animations to creating
+                APIs, managing databases and connecting everything into one
+                complete product.
               </p>
 
-              {/* ========================================================
-                  SKILLS
-              ======================================================== */}
-
+              {/* SKILLS */}
               <div className="pt-3">
-
                 <p
                   className="
                     mb-4
@@ -786,29 +825,21 @@ export default function AboutPage() {
                       }}
                       className="
                         rounded-full
-
                         border
                         border-slate-200
                         dark:border-white/[0.09]
-
                         bg-white/70
                         dark:bg-slate-900/80
-
                         px-4
                         py-2
-
                         text-sm
                         font-medium
                         text-[var(--foreground)]
-
                         backdrop-blur-xl
-
                         transition-all
                         duration-300
-
                         hover:border-[var(--primary)]/40
                         hover:bg-[var(--primary)]/5
-
                         dark:hover:border-blue-400/30
                         dark:hover:bg-blue-400/[0.05]
                       "
@@ -817,16 +848,13 @@ export default function AboutPage() {
                     </motion.span>
                   ))}
                 </div>
-
               </div>
-
             </motion.div>
           </div>
 
           {/* ============================================================
               STATS / PROJECTS
           ============================================================ */}
-
           <motion.div
             initial={{
               opacity: 0,
@@ -868,55 +896,39 @@ export default function AboutPage() {
                   relative
                   overflow-hidden
                   rounded-[28px]
-
                   border
                   border-slate-200/80
                   dark:border-white/[0.09]
-
                   bg-white/70
                   dark:bg-slate-900/70
-
                   p-8
                   text-center
-
                   shadow-[0_20px_60px_rgba(15,23,42,0.06)]
                   dark:shadow-[0_20px_60px_rgba(0,0,0,0.45)]
-
                   backdrop-blur-2xl
-
                   transition-all
                   duration-500
-
                   hover:border-slate-300
                   dark:hover:border-white/[0.14]
                 "
               >
-
-                {/* Hover Glow */}
-
                 <div
                   className="
                     pointer-events-none
                     absolute
                     inset-0
-
                     bg-gradient-to-br
                     from-[var(--primary)]/[0.05]
                     via-transparent
                     to-indigo-500/[0.05]
-
                     dark:from-blue-500/[0.04]
                     dark:to-purple-500/[0.04]
-
                     opacity-0
                     transition-opacity
                     duration-500
-
                     group-hover:opacity-100
                   "
                 />
-
-                {/* Top Line */}
 
                 <div
                   className="
@@ -926,22 +938,17 @@ export default function AboutPage() {
                     h-[2px]
                     w-16
                     -translate-x-1/2
-
                     bg-gradient-to-r
                     from-transparent
                     via-[var(--primary)]
                     to-transparent
-
                     opacity-50
                     transition-all
                     duration-500
-
                     group-hover:w-28
                     group-hover:opacity-100
                   "
                 />
-
-                {/* Number */}
 
                 <h3
                   className="
@@ -963,8 +970,6 @@ export default function AboutPage() {
                   {item.suffix}
                 </h3>
 
-                {/* Label */}
-
                 <p
                   className="
                     relative
@@ -978,7 +983,6 @@ export default function AboutPage() {
                 >
                   {item.label}
                 </p>
-
               </motion.div>
             ))}
           </motion.div>
@@ -986,7 +990,6 @@ export default function AboutPage() {
           {/* ============================================================
               MY APPROACH
           ============================================================ */}
-
           <motion.div
             initial={{
               opacity: 0,
@@ -1010,30 +1013,19 @@ export default function AboutPage() {
                 relative
                 overflow-hidden
                 rounded-[32px]
-
                 border
                 border-slate-200/80
                 dark:border-white/[0.09]
-
                 bg-white/60
                 dark:bg-slate-900/60
-
                 p-8
                 backdrop-blur-2xl
-
                 transition-colors
                 duration-500
-
                 md:p-12
               "
             >
-
-              {/* Approach Content */}
-
               <div className="relative z-10">
-
-                {/* Label */}
-
                 <p
                   className="
                     mb-4
@@ -1047,8 +1039,6 @@ export default function AboutPage() {
                   My Approach
                 </p>
 
-                {/* Heading */}
-
                 <h2
                   className="
                     mb-5
@@ -1060,11 +1050,10 @@ export default function AboutPage() {
                 >
                   Full-stack thinking.
                   <span className="text-[var(--primary)]">
-                    {" "}Complete products.
+                    {" "}
+                    Complete products.
                   </span>
                 </h2>
-
-                {/* Description */}
 
                 <p
                   className="
@@ -1075,16 +1064,11 @@ export default function AboutPage() {
                     md:text-lg
                   "
                 >
-                  I don't see frontend and backend as separate
-                  worlds. I enjoy connecting the two — designing
-                  the user experience, developing application
-                  logic, building APIs, structuring databases and
-                  making everything work together reliably.
+                  I don't see frontend and backend as separate worlds. I enjoy
+                  connecting the two — designing the user experience,
+                  developing application logic, building APIs, structuring
+                  databases and making everything work together reliably.
                 </p>
-
-                {/* ====================================================
-                    ARCHITECTURE
-                ==================================================== */}
 
                 <div
                   className="
@@ -1108,27 +1092,20 @@ export default function AboutPage() {
                       }}
                       className="
                         rounded-2xl
-
                         border
                         border-slate-200/80
                         dark:border-white/[0.08]
-
                         bg-slate-50/70
                         dark:bg-slate-800/50
-
                         p-5
-
                         transition-all
                         duration-300
-
                         hover:border-[var(--primary)]/30
                         hover:bg-[var(--primary)]/[0.03]
-
                         dark:hover:border-blue-400/25
                         dark:hover:bg-white/[0.02]
                       "
                     >
-
                       <span
                         className="
                           font-mono
@@ -1160,11 +1137,9 @@ export default function AboutPage() {
                       >
                         {item.text}
                       </p>
-
                     </motion.div>
                   ))}
                 </div>
-
               </div>
             </div>
           </motion.div>
@@ -1172,7 +1147,6 @@ export default function AboutPage() {
           {/* ============================================================
               BOTTOM STATEMENT
           ============================================================ */}
-
           <motion.div
             initial={{
               opacity: 0,
@@ -1200,7 +1174,6 @@ export default function AboutPage() {
               Code • Design • Backend • Database • Experience
             </p>
           </motion.div>
-
         </div>
       </section>
     </>

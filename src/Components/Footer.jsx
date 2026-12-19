@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { FaFacebookF, FaInstagram, FaEnvelope } from "react-icons/fa";
+import { FaFacebookF, FaGithub, FaEnvelope } from "react-icons/fa";
 export default function Footer() {
   return (
     <footer className="bg-gray-900 text-gray-300 mt-24 relative overflow-hidden">
@@ -45,6 +45,7 @@ export default function Footer() {
               { name: "About", href: "/about" },
               
               { name: "Projects", href: "/projects" },
+              { name: "Academic", href: "/academic" },
               { name: "Contact", href: "/contact" },
             ].map((item, i) => (
               <li key={i}>
@@ -63,7 +64,8 @@ export default function Footer() {
         </motion.div>
 
         {/* Social */}
-       <motion.div
+{/* Social */}
+<motion.div
   initial={{ opacity: 0, y: 40 }}
   whileInView={{ opacity: 1, y: 0 }}
   transition={{ duration: 1 }}
@@ -83,20 +85,22 @@ export default function Footer() {
       <FaFacebookF className="text-gray-300 group-hover:text-white transition" />
     </a>
 
-    {/* Instagram */}
+    {/* GitHub */}
     <a
-      href="https://www.instagram.com/0_abdullah.1?igsh=MTh1dTZ5cjAxcGZoNQ%3D%3D&utm_source=qr"
+      href="https://github.com/abdullahweb7072"
       target="_blank"
       rel="noopener noreferrer"
-      className="group p-3 rounded-full border border-gray-700 hover:border-pink-500 hover:bg-pink-500 transition-all duration-300 hover:scale-110"
+      className="group p-3 rounded-full border border-gray-700 hover:border-white hover:bg-white transition-all duration-300 hover:scale-110"
+      aria-label="GitHub"
     >
-      <FaInstagram className="text-gray-300 group-hover:text-white transition" />
+      <FaGithub className="text-gray-300 group-hover:text-black transition" />
     </a>
 
-    {/* Email */}
+    {/* Email / Contact */}
     <Link
       href="/contact"
       className="group p-3 rounded-full border border-gray-700 hover:border-green-500 hover:bg-green-500 transition-all duration-300 hover:scale-110"
+      aria-label="Contact"
     >
       <FaEnvelope className="text-gray-300 group-hover:text-white transition" />
     </Link>

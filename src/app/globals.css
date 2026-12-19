@@ -108,3 +108,50 @@ body {
     opacity: 1;
   }
 }
+
+/* ===============================
+   5. ACCENT COLOUR (mascot antenna + site)
+   Set by AccentProvider. Registered as <color>
+   so the colour fades smoothly between themes.
+================================ */
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2b8cff;
+}
+
+@property --accent-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6366f1;
+}
+
+:root {
+  --accent: #2b8cff;
+  --accent-2: #6366f1; /* partner colour for gradients and glows */
+  --accent-ink: #04142e; /* readable text colour on top of --accent */
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  transition: --accent 0.6s ease, --accent-2 0.6s ease;
+
+  /* accent as text: darker in light mode so Mint and Coral stay readable on white */
+  --accent-text: color-mix(in srgb, var(--accent) 62%, #000);
+  --accent-2-text: color-mix(in srgb, var(--accent-2) 62%, #000);
+}
+
+.dark {
+  --accent-text: var(--accent);
+  --accent-2-text: var(--accent-2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --accent-text: var(--accent);
+    --accent-2-text: var(--accent-2);
+  }
+}
+
+/* Lets you write bg-accent, text-accent, border-accent-2 ... in Tailwind */
+@theme inline {
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+}
