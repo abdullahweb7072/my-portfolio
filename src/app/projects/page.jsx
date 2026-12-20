@@ -1,521 +1,324 @@
 "use client";
 
-import { motion } from "framer-motion";
+import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
+import { motion, useReducedMotion } from "framer-motion";
 
 import ThemeToggle from "@/Components/ThemeToggle";
 
-/* ============================================================
-   FALLING STARS BACKGROUND COMPONENT
-============================================================ */
-function FallingStars() {
-  const canvasRef = useRef(null);
+// ============================================================
+// CONTENT (edit this block, the page renders from it)
+// The first project with `featured: true` gets the large card.
+// Add `repo: "https://github.com/..."` to show a "Source code" link.
+// ============================================================
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+const SMOOTH_EASE = [0.16, 1, 0.3, 1];
 
-    let animationFrameId;
+const GITHUB_URL = "https://github.com/abdullahweb7072";
 
-    const handleResize = () => {
-      const dpr = window.devicePixelRatio || 1;
-      const width = window.innerWidth;
-      const height = Math.max(
-        document.documentElement.scrollHeight,
-        window.innerHeight
-      );
+const PROJECTS = [
+  {
+    title: "ChatHub",
+    type: "Real-time platform",
+    featured: true,
+    description:
+      "A real-time communication platform with messaging, presence, reactions, file sharing, games and video calling.",
+    highlights: [
+      "Messaging",
+      "Presence",
+      "Reactions",
+      "File sharing",
+      "Games",
+      "Video calling",
+    ],
+    image: "/projects/chathub.PNG",
+    tech: ["React", "Next.js", "Prisma", "Tailwind CSS"],
+    live: "https://chathub-9bet.onrender.com",
+    repo: "",
+  },
+  {
+    title: "Image Tools",
+    type: "Web utility",
+    description:
+      "A modern image utility platform built for a smooth, elegant experience, with powerful image-focused tools.",
+    image: "/projects/img-tool.PNG",
+    tech: ["Next.js", "Tailwind CSS"],
+    live: "https://image-tool-project-ku6s.vercel.app/",
+    repo: "",
+  },
+  {
+    title: "Luxury Cars",
+    type: "Showcase website",
+    description:
+      "A premium automotive experience that presents luxury vehicles through an elegant, responsive and immersive interface.",
+    image: "/projects/car-site.jpg",
+    tech: ["Next.js", "Tailwind CSS"],
+    live: "https://abdullah-cars.netlify.app/",
+    repo: "",
+  },
+];
 
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+// ============================================================
+// SMALL COMPONENTS
+// ============================================================
 
-      ctx.scale(dpr, dpr);
-    };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-
-    const stars = [];
-    const starCount = 35;
-
-    const createStar = () => {
-      const angle = Math.PI / 4;
-      const speed = Math.random() * 4 + 2.5;
-      const docHeight = Math.max(
-        document.documentElement.scrollHeight,
-        window.innerHeight
-      );
-      const docWidth = window.innerWidth;
-
-      return {
-        x: Math.random() * docWidth * 1.3 - docWidth * 0.3,
-        y: Math.random() * -200,
-        length: Math.random() * 90 + 40,
-        speed,
-        opacity: Math.random() * 0.75 + 0.25,
-        dx: Math.cos(angle) * speed,
-        dy: Math.sin(angle) * speed,
-        size: Math.random() * 1.5 + 0.5,
-      };
-    };
-
-    const initialHeight = Math.max(
-      document.documentElement.scrollHeight,
-      window.innerHeight
-    );
-    for (let i = 0; i < starCount; i++) {
-      const star = createStar();
-      star.y = Math.random() * initialHeight;
-      stars.push(star);
-    }
-
-    const render = () => {
-      const currentWidth = window.innerWidth;
-      const currentHeight = Math.max(
-        document.documentElement.scrollHeight,
-        window.innerHeight
-      );
-
-      ctx.clearRect(0, 0, currentWidth, currentHeight);
-
-      stars.forEach((star, index) => {
-        star.x += star.dx;
-        star.y += star.dy;
-
-        const tailX = star.x - star.length * Math.cos(Math.PI / 4);
-        const tailY = star.y - star.length * Math.sin(Math.PI / 4);
-
-        const gradient = ctx.createLinearGradient(star.x, star.y, tailX, tailY);
-        gradient.addColorStop(0, `rgba(147, 197, 253, ${star.opacity})`);
-        gradient.addColorStop(1, "rgba(147, 197, 253, 0)");
-
-        ctx.beginPath();
-        ctx.strokeStyle = gradient;
-        ctx.lineWidth = star.size;
-        ctx.lineCap = "round";
-        ctx.moveTo(star.x, star.y);
-        ctx.lineTo(tailX, tailY);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
-        ctx.fill();
-
-        if (star.y > currentHeight + 100 || star.x > currentWidth + 100) {
-          stars[index] = createStar();
-        }
-      });
-
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    render();
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(animationFrameId);
-    };
-  }, []);
-
+function Reveal({ children, delay = 0, className = "" }) {
+  const reduce = useReducedMotion();
   return (
-    <canvas
-      ref={canvasRef}
-      className="pointer-events-none absolute inset-0 z-0"
-    />
+    <motion.div
+      initial={{ opacity: 0, y: reduce ? 0 : 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{
+        delay: reduce ? 0 : delay,
+        duration: reduce ? 0 : 0.8,
+        ease: SMOOTH_EASE,
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
   );
 }
 
-/* ============================================================
-   MAIN PROJECTS PAGE COMPONENT
-============================================================ */
+function Tag({ children }) {
+  return (
+    <span className="rounded-full border border-[var(--foreground)]/10 px-3 py-1 text-xs text-[var(--foreground)]/75">
+      {children}
+    </span>
+  );
+}
+
+function TypePill({ children }) {
+  return (
+    <span className="inline-flex items-center rounded-full border border-accent/30 bg-accent/[0.08] px-3 py-1 text-xs font-medium text-accent-text">
+      {children}
+    </span>
+  );
+}
+
+function ProjectImage({ project, priority, className = "" }) {
+  return (
+    <div
+      className={`relative overflow-hidden bg-[var(--foreground)]/[0.04] ${className}`}
+    >
+      <Image
+        src={project.image}
+        alt={`${project.title} project preview`}
+        fill
+        priority={priority}
+        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 700px"
+        className="object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none"
+      />
+      <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-[var(--foreground)]/10" />
+    </div>
+  );
+}
+
+function ProjectActions({ project, primary }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <a
+        href={project.live}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={
+          primary
+            ? "inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-accent to-accent-2 px-6 py-3 font-semibold text-white shadow-[0_10px_30px_var(--accent-soft)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_15px_40px_var(--accent-soft)]"
+            : "inline-flex items-center justify-center rounded-lg border border-accent px-5 py-2.5 text-sm font-semibold text-accent-text transition-all duration-300 hover:bg-accent hover:text-white dark:text-white"
+        }
+      >
+        View live project →
+      </a>
+      {project.repo && (
+        <a
+          href={project.repo}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm font-semibold text-[var(--foreground)]/70 transition-colors duration-300 hover:text-accent-text"
+        >
+          Source code
+        </a>
+      )}
+    </div>
+  );
+}
+
+function FeaturedProject({ project }) {
+  return (
+    <article className="group grid overflow-hidden rounded-[32px] border border-[var(--foreground)]/10 bg-[var(--background)]/40 shadow-[0_25px_70px_rgba(0,0,0,0.18)] transition-colors duration-300 hover:border-accent/40 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <ProjectImage
+        project={project}
+        priority
+        className="aspect-[16/10] lg:aspect-auto lg:min-h-[440px]"
+      />
+
+      <div className="flex flex-col justify-center p-7 sm:p-10">
+        <div>
+          <TypePill>{project.type}</TypePill>
+        </div>
+        <h2 className="mt-5 text-3xl font-black tracking-tight text-[var(--foreground)] sm:text-4xl">
+          {project.title}
+        </h2>
+        <p className="mt-4 text-sm leading-relaxed text-[var(--foreground)]/70 sm:text-base">
+          {project.description}
+        </p>
+
+        {project.highlights?.length > 0 && (
+          <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-2.5">
+            {project.highlights.map((item) => (
+              <li
+                key={item}
+                className="flex items-center gap-2.5 text-sm text-[var(--foreground)]/80"
+              >
+                <span
+                  aria-hidden
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                />
+                {item}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-6 flex flex-wrap gap-2">
+          {project.tech.map((t) => (
+            <Tag key={t}>{t}</Tag>
+          ))}
+        </div>
+
+        <div className="mt-8">
+          <ProjectActions project={project} primary />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ProjectCard({ project }) {
+  return (
+    <article className="group flex h-full flex-col overflow-hidden rounded-[28px] border border-[var(--foreground)]/10 bg-[var(--background)]/40 transition-colors duration-300 hover:border-accent/40">
+      <ProjectImage project={project} className="aspect-[16/10]" />
+
+      <div className="flex flex-1 flex-col p-6 sm:p-7">
+        <div>
+          <TypePill>{project.type}</TypePill>
+        </div>
+        <h2 className="mt-4 text-2xl font-bold tracking-tight text-[var(--foreground)]">
+          {project.title}
+        </h2>
+        <p className="mt-3 text-sm leading-relaxed text-[var(--foreground)]/70">
+          {project.description}
+        </p>
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          {project.tech.map((t) => (
+            <Tag key={t}>{t}</Tag>
+          ))}
+        </div>
+
+        <div className="mt-auto pt-7">
+          <ProjectActions project={project} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// ============================================================
+// PAGE
+// ============================================================
+
 export default function ProjectsPage() {
-  const titleRef = useRef(null);
-  const cardsRef = useRef([]);
+  const reduce = useReducedMotion();
 
-  const projects = [
-    {
-      number: "01",
-      title: "ChatHub",
-      description:
-        "A real-time communication platform featuring messaging, presence, reactions, file sharing, games and video calling.",
-      image: "/projects/chathub.PNG",
-      tech: ["REACT", "NEXT.JS", "PRISMA", "TAILWIND CSS"],
-      live: "https://chathub-9bet.onrender.com",
-    },
-    {
-      number: "02",
-      title: "Image Tools",
-      description:
-        "A modern image utility platform designed for a smooth and elegant experience with powerful image-focused tools.",
-      image: "/projects/img-tool.PNG",
-      tech: ["NEXT.JS", "TAILWIND CSS"],
-      live: "https://image-tool-project-ku6s.vercel.app/",
-    },
-    {
-      number: "03",
-      title: "Luxury Cars",
-      description:
-        "A premium automotive experience showcasing luxury vehicles through an elegant, responsive and immersive interface.",
-      image: "/projects/car-site.jpg",
-      tech: ["NEXT.JS", "TAILWIND CSS"],
-      live: "https://abdullah-cars.netlify.app/",
-    },
-  ];
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      if (titleRef.current) {
-        gsap.fromTo(
-          titleRef.current,
-          {
-            opacity: 0,
-            y: -80,
-            filter: "blur(20px)",
-          },
-          {
-            opacity: 1,
-            y: 0,
-            filter: "blur(0px)",
-            duration: 1.4,
-            ease: "power4.out",
-          }
-        );
-      }
-
-      const validCards = cardsRef.current.filter(Boolean);
-      if (validCards.length > 0) {
-        gsap.fromTo(
-          validCards,
-          {
-            opacity: 0,
-            y: 100,
-            scale: 0.88,
-            rotateX: 12,
-          },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            rotateX: 0,
-            duration: 1.15,
-            stagger: 0.16,
-            ease: "power4.out",
-            delay: 0.25,
-          }
-        );
-      }
-    });
-
-    return () => ctx.revert();
-  }, []);
+  const featured = PROJECTS.find((p) => p.featured);
+  const rest = PROJECTS.filter((p) => p !== featured);
 
   return (
-    <>
-      <section className="relative min-h-screen overflow-hidden bg-transparent px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
-        <FallingStars />
-
+    <section className="relative min-h-screen overflow-x-clip bg-[var(--background)] px-5 pb-28 pt-28 text-[var(--foreground)] transition-colors duration-500 sm:px-8 sm:pt-32 md:px-10">
+      {/* The navbar already shows a theme toggle on desktop; keep this one for phones */}
+      <div className="md:hidden">
         <ThemeToggle />
+      </div>
 
-        <div
-          className="
-            pointer-events-none
-            absolute
-            inset-0
-            z-0
-            opacity-[0.035]
-            bg-[linear-gradient(to_right,#ffffff22_1px,transparent_1px),linear-gradient(to_bottom,#ffffff22_1px,transparent_1px)]
-            bg-[size:80px_80px]
-          "
-        />
+      {/* BACKGROUND GLOWS (skipped on phones) */}
+      <div className="pointer-events-none absolute left-[-120px] top-20 hidden h-72 w-72 rounded-full bg-accent/20 blur-3xl dark:bg-white/5 sm:block sm:h-96 sm:w-96 transform-gpu" />
+      <div className="pointer-events-none absolute right-[-120px] top-[900px] hidden h-72 w-72 rounded-full bg-accent-2/20 blur-3xl dark:bg-white/5 sm:block sm:h-96 sm:w-96 transform-gpu" />
 
-        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-          <div
-            className="
-              absolute
-              -left-40
-              -top-40
-              h-[500px]
-              w-[500px]
-              rounded-full
-              bg-blue-500/[0.08]
-              blur-[140px]
-              dark:bg-blue-500/[0.12]
-            "
-          />
-
-          <div
-            className="
-              absolute
-              -bottom-40
-              -right-40
-              h-[500px]
-              w-[500px]
-              rounded-full
-              bg-purple-500/[0.08]
-              blur-[140px]
-              dark:bg-purple-500/[0.12]
-            "
-          />
-
-          <div
-            className="
-              absolute
-              left-1/2
-              top-[35%]
-              h-[300px]
-              w-[300px]
-              -translate-x-1/2
-              rounded-full
-              bg-blue-400/[0.025]
-              blur-[120px]
-              dark:bg-blue-400/[0.05]
-            "
-          />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-7xl">
-          <motion.div
-            ref={titleRef}
-            className="mb-20 text-center opacity-0 sm:mb-24"
-          >
-            <div className="mb-7 flex items-center justify-center gap-3">
-              <span className="h-px w-8 bg-blue-500/60 sm:w-12" />
-              <span
-                className="
-                  text-[10px]
-                  font-semibold
-                  uppercase
-                  tracking-[0.35em]
-                  text-blue-600
-                  dark:text-blue-400
-                  sm:text-xs
-                "
-              >
-                Selected Work
-              </span>
-              <span className="h-px w-8 bg-blue-500/60 sm:w-12" />
-            </div>
-
-            <h1
-              className="
-                text-5xl
-                font-black
-                leading-[0.88]
-                tracking-[-0.065em]
-                text-[var(--foreground)]
-                sm:text-6xl
-                md:text-7xl
-                lg:text-[105px]
-                dark:text-white
-              "
-            >
-              Elite
-              <br />
-              <span
-                className="
-                  bg-gradient-to-r
-                  from-[var(--foreground)]
-                  via-blue-600
-                  to-indigo-600
-                  bg-clip-text
-                  text-transparent
-                  dark:from-white
-                  dark:via-blue-200
-                  dark:to-indigo-300
-                "
-              >
-                Projects
-              </span>
-            </h1>
-
-            <p
-              className="
-                mx-auto
-                mt-8
-                max-w-2xl
-                text-sm
-                leading-7
-                text-[var(--foreground)]
-                opacity-60
-                sm:text-base
-                sm:leading-8
-                dark:text-white
-              "
-            >
-              A collection of immersive digital experiences, modern
-              applications and cinematic interfaces crafted with performance,
-              usability and aesthetics in mind.
+      <div className="relative z-10 mx-auto max-w-6xl">
+        {/* HEADER */}
+        <motion.div
+          initial={{ opacity: 0, y: reduce ? 0 : 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduce ? 0 : 0.9, ease: SMOOTH_EASE }}
+          className="mx-auto mb-14 max-w-3xl text-center md:mb-20"
+        >
+          <div className="mb-5 flex items-center justify-center gap-3">
+            <span className="h-px w-8 bg-accent" />
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-text sm:text-sm">
+              Selected work
             </p>
-          </motion.div>
-
-          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3 lg:gap-9">
-            {projects.map((project, index) => (
-              <motion.article
-                key={project.title}
-                ref={(el) => {
-                  cardsRef.current[index] = el;
-                }}
-                whileHover={{
-                  y: -14,
-                  rotateX: 4,
-                  rotateY: index % 2 === 0 ? -3 : 3,
-                  scale: 1.015,
-                }}
-                transition={{
-                  type: "spring",
-                  stiffness: 220,
-                  damping: 20,
-                }}
-                style={{
-                  transformStyle: "preserve-3d",
-                }}
-                className="
-                  group
-                  relative
-                  overflow-hidden
-                  rounded-[30px]
-                  border
-                  border-slate-200/70
-                  bg-white/60
-                  shadow-[0_25px_80px_rgba(0,0,0,0.10)]
-                  backdrop-blur-3xl
-                  dark:border-white/[0.08]
-                  dark:bg-white/[0.045]
-                  dark:shadow-[0_25px_90px_rgba(0,0,0,0.38)]
-                "
-              >
-                <div
-                  className="
-                    pointer-events-none
-                    absolute
-                    inset-0
-                    z-0
-                    rounded-[30px]
-                    bg-[linear-gradient(120deg,rgba(59,130,246,0.75),transparent_35%,rgba(139,92,246,0.7))]
-                    opacity-0
-                    transition-opacity
-                    duration-500
-                    group-hover:opacity-100
-                  "
-                />
-
-                <div
-                  className="
-                    pointer-events-none
-                    absolute
-                    inset-[1px]
-                    z-[1]
-                    rounded-[29px]
-                    bg-white/80
-                    dark:bg-[#0b0d12]/95
-                  "
-                />
-
-                <div className="relative z-10">
-                  <div className="relative h-[270px] overflow-hidden sm:h-[300px]">
-                    <motion.div
-                      className="h-full w-full"
-                      whileHover={{ scale: 1.08 }}
-                      transition={{ duration: 0.8, ease: "easeOut" }}
-                    >
-                      <Image
-                        src={project.image}
-                        alt={`${project.title} project preview`}
-                        fill
-                        priority={index === 0}
-                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-700"
-                      />
-                    </motion.div>
-
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/40 to-transparent" />
-
-                    <div className="absolute left-5 top-5 flex h-10 min-w-10 items-center justify-center rounded-full border border-white/20 bg-black/25 px-3 text-xs font-semibold tracking-[0.2em] text-white backdrop-blur-xl">
-                      {project.number}
-                    </div>
-
-                    <div className="absolute bottom-5 left-5 right-5">
-                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-white/60">
-                        Featured Project
-                      </p>
-                      <h2 className="text-3xl font-bold tracking-tight text-white">
-                        {project.title}
-                      </h2>
-                    </div>
-
-                    <div className="pointer-events-none absolute left-[-130%] top-0 h-full w-[100%] rotate-12 bg-gradient-to-r from-transparent via-white/20 to-transparent transition-all duration-1000 group-hover:left-[130%]" />
-                  </div>
-
-                  <div className="p-6 sm:p-7">
-                    <p className="min-h-[72px] text-sm leading-7 text-[var(--foreground)] opacity-65 dark:text-white">
-                      {project.description}
-                    </p>
-
-                    <div className="mt-5 flex flex-wrap gap-2">
-                      {project.tech.map((technology) => (
-                        <span
-                          key={technology}
-                          className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[10px] font-semibold tracking-wide text-blue-700 backdrop-blur-xl transition-all duration-300 group-hover:border-blue-300 dark:border-white/10 dark:bg-white/[0.06] dark:text-white/80 dark:group-hover:border-blue-400/30"
-                        >
-                          {technology}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="my-6 h-px bg-slate-200/70 dark:bg-white/[0.07]" />
-
-                    <motion.a
-                      href={project.live}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      whileHover={{ scale: 1.025, y: -2 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="group/button relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#003366] via-blue-600 to-indigo-600 px-5 py-4 text-sm font-semibold text-white shadow-[0_10px_45px_rgba(37,99,235,0.30)] transition-all duration-500 hover:shadow-[0_15px_60px_rgba(37,99,235,0.50)]"
-                    >
-                      <span className="pointer-events-none absolute left-[-120%] top-0 h-full w-[120%] rotate-12 bg-gradient-to-r from-transparent via-white/25 to-transparent transition-all duration-1000 group-hover/button:left-[120%]" />
-                      <span className="relative z-10">View Live Project</span>
-                      <motion.span
-                        animate={{ x: [0, 5, 0] }}
-                        transition={{
-                          repeat: Infinity,
-                          duration: 1.5,
-                          ease: "easeInOut",
-                        }}
-                        className="relative z-10 text-lg"
-                      >
-                        →
-                      </motion.span>
-                    </motion.a>
-                  </div>
-                </div>
-              </motion.article>
-            ))}
+            <span className="h-px w-8 bg-accent" />
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.8 }}
-            className="mt-20 text-center sm:mt-24"
-          >
-            <div className="mx-auto flex max-w-xl items-center justify-center gap-4">
-              <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-              <span className="text-[10px] font-medium uppercase tracking-[0.3em] text-[var(--foreground)] opacity-40 dark:text-white">
-                More coming soon
-              </span>
-              <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-            </div>
-          </motion.div>
+          <h1 className="text-4xl font-black leading-tight tracking-tight text-[var(--foreground)] sm:text-5xl md:text-6xl">
+            Projects
+          </h1>
+
+          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
+            Applications and interfaces I’ve built from the database to the
+            design. Every project has a live demo you can open.
+          </p>
+        </motion.div>
+
+        {/* FEATURED */}
+        {featured && (
+          <Reveal>
+            <FeaturedProject project={featured} />
+          </Reveal>
+        )}
+
+        {/* GRID */}
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          {rest.map((project, i) => (
+            <Reveal key={project.title} delay={i * 0.1}>
+              <ProjectCard project={project} />
+            </Reveal>
+          ))}
         </div>
-      </section>
-    </>
+
+        {/* CLOSING CTA */}
+        <Reveal className="mt-20 md:mt-28">
+          <div className="flex flex-col gap-7 rounded-[32px] border border-accent/20 bg-gradient-to-br from-accent/10 to-accent-2/10 p-8 md:flex-row md:items-center md:justify-between md:p-12">
+            <div>
+              <h2 className="text-2xl font-black text-[var(--foreground)] sm:text-3xl md:text-4xl">
+                Have a project in mind?
+              </h2>
+              <p className="mt-3 max-w-lg text-sm leading-relaxed text-[var(--foreground)]/70 sm:text-base">
+                More work is on the way. Tell me what you’re building and I’ll
+                get back to you.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row md:shrink-0">
+              <Link
+                href="/contact"
+                className="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-accent to-accent-2 px-6 py-3 font-semibold text-white shadow-[0_10px_30px_var(--accent-soft)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_15px_40px_var(--accent-soft)]"
+              >
+                Start a project →
+              </Link>
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center rounded-lg border border-[var(--foreground)]/20 px-6 py-3 font-semibold text-[var(--foreground)]/80 transition-all duration-300 hover:-translate-y-1 hover:border-[var(--foreground)]/40 hover:bg-[var(--foreground)]/[0.05]"
+              >
+                More on GitHub
+              </a>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
   );
 }

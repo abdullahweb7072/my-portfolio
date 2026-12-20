@@ -1,9 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
-import Image from "next/image";
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import {
+  motion,
+  useInView,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+} from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 
 import {
   FaHtml5,
@@ -12,17 +18,48 @@ import {
   FaReact,
   FaNodeJs,
   FaGithub,
+  FaGitAlt,
+  FaServer,
+  FaLock,
+  FaDownload,
+  FaEnvelope,
+  FaLinkedinIn,
 } from "react-icons/fa";
 
 import {
   SiNextdotjs,
   SiPostgresql,
   SiExpress,
+  SiTailwindcss,
+  SiFramer,
+  SiPostman,
+  SiVercel,
 } from "react-icons/si";
 
 import ClientWrapper from "@/Components/ClientWrapper";
 import ThemeToggle from "@/Components/ThemeToggle";
-import MouseTrackingMascot from "@/Components/MouseTrackingMascot";
+import DockedMascot from "@/Components/DockedMascot";
+import ProjectCard from "@/Components/ProjectCard";
+import AboutSection from "@/Components/AboutSection";
+import { projects } from "@/data/projects";
+
+// ============================================================
+// LAZY MASCOT: three.js is loaded in its own chunk, so the page
+// is interactive before the 3D scene starts.
+// ============================================================
+
+function MascotPlaceholder() {
+  return (
+    <div className="flex h-[550px] w-full items-center justify-center" aria-hidden>
+      <div className="h-40 w-40 animate-pulse rounded-full bg-accent/20 blur-2xl" />
+    </div>
+  );
+}
+
+const MouseTrackingMascot = dynamic(
+  () => import("@/Components/MouseTrackingMascot"),
+  { ssr: false, loading: () => <MascotPlaceholder /> }
+);
 
 // ============================================================
 // CONSTANTS & CONFIGURATIONS
@@ -30,115 +67,650 @@ import MouseTrackingMascot from "@/Components/MouseTrackingMascot";
 
 const SMOOTH_EASE = [0.16, 1, 0.3, 1];
 
-const SPRING_HOVER = {
-  type: "spring",
-  stiffness: 180,
-  damping: 22,
-  mass: 0.8,
-};
+// ------------------------------------------------------------
+// SKILLS: request-flow diagram + bento grid
+// Edit the copy below so every claim matches what you really do.
+// ------------------------------------------------------------
 
-const STACK_MARQUEE_ITEMS = [
-  { icon: <SiPostgresql className="text-blue-400" />, name: "PostgreSQL" },
-  { icon: <SiExpress className="text-[var(--foreground)]" />, name: "Express.js" },
-  { icon: <FaReact className="text-cyan-400" />, name: "React" },
-  { icon: <FaNodeJs className="text-green-500" />, name: "Node.js" },
-  { icon: <SiNextdotjs className="text-[var(--foreground)]" />, name: "Next.js" },
-  { icon: <FaJs className="text-yellow-400" />, name: "JavaScript" },
-  { icon: <FaHtml5 className="text-orange-500" />, name: "HTML5" },
-  { icon: <FaCss3Alt className="text-blue-500" />, name: "CSS3" },
+const FLOW_NODES = [
+  {
+    key: "client",
+    Icon: FaReact,
+    iconColor: "text-cyan-400",
+    tint: "bg-cyan-400/10",
+    layer: "Client",
+    title: "React & Next.js",
+    desc: "Responsive, animated interfaces that request data from the API and render it.",
+    tags: ["React", "Next.js", "Tailwind", "Framer Motion"],
+  },
+  {
+    key: "server",
+    Icon: FaNodeJs,
+    iconColor: "text-green-500",
+    tint: "bg-green-500/10",
+    layer: "Server",
+    title: "Node.js & Express",
+    desc: "REST endpoints, authentication and the business logic between the UI and the data.",
+    tags: ["REST APIs", "Authentication", "Express.js"],
+  },
+  {
+    key: "database",
+    Icon: SiPostgresql,
+    iconColor: "text-blue-400",
+    tint: "bg-blue-400/10",
+    layer: "Database",
+    title: "PostgreSQL",
+    desc: "Relational schema design, queries and data integrity.",
+    tags: ["Schema design", "SQL", "Relations"],
+  },
 ];
 
+const FLOW_LINKS = [
+  { label: "REST requests" },
+  { label: "SQL queries" },
+];
+
+const TOOLS = [
+  { name: "Git", Icon: FaGitAlt, color: "text-orange-600" },
+  { name: "GitHub", Icon: FaGithub, color: "text-[var(--foreground)]" },
+  { name: "Postman", Icon: SiPostman, color: "text-orange-400" },
+  { name: "Vercel", Icon: SiVercel, color: "text-[var(--foreground)]" },
+];
+
+const BACKEND_SNIPPET = `router.get("/projects", auth, async (req, res) => {
+  const { rows } = await pool.query(
+    "SELECT * FROM projects WHERE user_id = $1",
+    [req.user.id]
+  );
+  res.json(rows);
+});`;
+
+// ------------------------------------------------------------
+// EXPERIENCE / JOURNEY (edit this block, the section renders from it)
+// For each entry: what you built, what you learned, and where to see it.
+// Replace the copy with real specifics (endpoints, pages, users, load
+// times) and point `link` at the matching project.
+// ------------------------------------------------------------
+
+const STATUS = {
+  title: "Currently building",
+  text: "Full-stack projects with the PERN stack, and open to freelance work and collaboration.",
+};
+
+const TIMELINE = [
+  {
+    id: "frontend",
+    period: "2025",
+    title: "Frontend development",
+    summary:
+      "Where it started: responsive, animated interfaces in React and Next.js.",
+    built:
+      "Responsive interfaces and interactive pages with React, Next.js, Tailwind CSS and Framer Motion.",
+    learned:
+      "Component structure, layout systems, and motion that supports the interface instead of distracting from it.",
+    link: { label: "See frontend projects", href: "#projects" },
+  },
+  {
+    id: "pern",
+    period: "2026",
+    title: "PERN stack development",
+    summary:
+      "Moved from the interface to the whole stack: the API and the database behind it.",
+    built:
+      "Full-stack applications with PostgreSQL, Express.js, React and Node.js, including REST APIs and database-driven features.",
+    learned:
+      "Designing schemas and API contracts, and connecting the interface to real data.",
+    link: { label: "See full-stack projects", href: "#projects" },
+  },
+  {
+    id: "present",
+    period: "Now",
+    live: true,
+    title: "Full-stack projects",
+    summary:
+      "Building real applications and tightening the parts that make them production-ready.",
+    built:
+      "Applications with a focus on backend architecture, API design, authentication, database management and performance.",
+    learned:
+      "Keeping performance and polish in balance as a project grows.",
+    link: { label: "See latest work", href: "#projects" },
+  },
+];
+
+// ============================================================
+// SMALL COMPONENTS
+// ============================================================
+
+function Chip({ Icon, color, children }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--foreground)]/10 px-3 py-1.5 text-xs text-[var(--foreground)]/80 md:text-sm">
+      {Icon && <Icon className={color} />}
+      {children}
+    </span>
+  );
+}
+
+// One connector between two diagram nodes.
+// Vertical on phones/tablets, horizontal from lg up.
+// The line draws itself, then a request dot travels forward and a
+// smaller response dot travels back. Pulses only run while the
+// section is on screen and never with reduced motion.
+function FlowConnector({ label, delay, active, reduce }) {
+  const draw = { duration: reduce ? 0 : 0.7, delay: reduce ? 0 : delay, ease: SMOOTH_EASE };
+  const pulseDelay = delay + 1.4;
+  const pulse = (extra) => ({
+    duration: 1.8,
+    ease: "easeInOut",
+    repeat: Infinity,
+    repeatDelay: 1.4,
+    delay: pulseDelay + extra,
+    times: [0, 0.15, 0.85, 1],
+  });
+  const fade = [0, 1, 1, 0];
+
+  return (
+    <div className="relative flex items-center justify-center py-2 lg:py-0">
+      {/* VERTICAL (below lg) */}
+      <div className="relative mx-auto h-20 w-px lg:hidden">
+        <motion.span
+          initial={{ scaleY: 0 }}
+          whileInView={{ scaleY: 1 }}
+          viewport={{ once: true, margin: "-40px" }}
+          transition={draw}
+          className="absolute inset-0 origin-top bg-gradient-to-b from-accent to-accent-2"
+        />
+        {active && (
+          <>
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ top: ["0%", "100%"], opacity: fade }}
+              transition={pulse(0)}
+              className="absolute left-1/2 -ml-[3px] -mt-[3px] h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_12px_var(--accent)]"
+            />
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ top: ["100%", "0%"], opacity: fade }}
+              transition={pulse(1.6)}
+              className="absolute left-1/2 -ml-[2px] -mt-[2px] h-[5px] w-[5px] rounded-full bg-accent-2"
+            />
+          </>
+        )}
+        <span className="absolute left-5 top-1/2 -translate-y-1/2 whitespace-nowrap text-xs text-[var(--foreground)]/50">
+          {label}
+        </span>
+      </div>
+
+      {/* HORIZONTAL (lg and up) */}
+      <div className="relative hidden h-px w-full lg:block">
+        <motion.span
+          initial={{ scaleX: 0 }}
+          whileInView={{ scaleX: 1 }}
+          viewport={{ once: true, margin: "-40px" }}
+          transition={draw}
+          className="absolute inset-0 origin-left bg-gradient-to-r from-accent to-accent-2"
+        />
+        {active && (
+          <>
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ left: ["0%", "100%"], opacity: fade }}
+              transition={pulse(0)}
+              className="absolute top-1/2 -ml-[3px] -mt-[3px] h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_12px_var(--accent)]"
+            />
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ left: ["100%", "0%"], opacity: fade }}
+              transition={pulse(1.6)}
+              className="absolute top-1/2 -ml-[2px] -mt-[2px] h-[5px] w-[5px] rounded-full bg-accent-2"
+            />
+          </>
+        )}
+        <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-[var(--foreground)]/50">
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function BentoTile({ className = "", children }) {
+  return (
+    <div
+      className={`relative overflow-hidden rounded-[28px] border border-[var(--foreground)]/10 bg-[var(--background)]/40 p-6 backdrop-blur-md transition-colors duration-300 hover:border-accent/40 md:p-7 ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function TableCard({ name, rows }) {
+  return (
+    <div className="w-full overflow-hidden rounded-xl border border-[var(--foreground)]/15 bg-[var(--foreground)]/[0.04] text-xs">
+      <div className="border-b border-[var(--foreground)]/10 bg-accent/10 px-3 py-1.5 font-semibold text-[var(--foreground)]">
+        {name}
+      </div>
+      <ul>
+        {rows.map(([col, kind]) => (
+          <li
+            key={col}
+            className="flex items-center justify-between gap-4 px-3 py-1.5 text-[var(--foreground)]/70"
+          >
+            <span>{col}</span>
+            {kind && <span className="text-accent-text">{kind}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function LiveDot() {
+  return (
+    <span className="relative flex h-2 w-2" aria-hidden>
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60 motion-reduce:animate-none" />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+    </span>
+  );
+}
+
+function TimelineEntry({ item, index, active, onActive, reduce }) {
+  const ref = useRef(null);
+  // An entry counts as "current" while it crosses the middle of the viewport.
+  const inView = useInView(ref, { margin: "-45% 0px -45% 0px" });
+
+  useEffect(() => {
+    if (inView) onActive(index);
+  }, [inView, index, onActive]);
+
+  const reached = index <= active;
+  const current = index === active;
+
+  return (
+    <li ref={ref} className="relative pb-12 pl-10 last:pb-0 md:pl-12">
+      {/* Dot on the rail: fills once reached, glows while current */}
+      <span
+        aria-hidden
+        className={`absolute left-0 top-7 z-10 h-4 w-4 rounded-full border-2 transition-all duration-500 ${
+          reached
+            ? "border-accent bg-accent"
+            : "border-[var(--foreground)]/25 bg-[var(--background)]"
+        } ${current ? "shadow-[0_0_0_6px_var(--accent-soft)]" : ""}`}
+      />
+
+      <motion.article
+        initial={{ opacity: 0, y: reduce ? 0 : 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-40px" }}
+        transition={{ duration: reduce ? 0 : 0.7, ease: SMOOTH_EASE }}
+        className={`rounded-[24px] border bg-[var(--background)]/40 p-6 transition-colors duration-500 md:p-7 ${
+          current ? "border-accent/40" : "border-[var(--foreground)]/10"
+        }`}
+      >
+        <div className="flex items-center gap-2.5 text-sm text-[var(--foreground)]/60">
+          {item.live && <LiveDot />}
+          <span>{item.period}</span>
+        </div>
+
+        <h3 className="mt-2 text-xl font-bold text-[var(--foreground)] md:text-2xl">
+          {item.title}
+        </h3>
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-[var(--foreground)]/70 md:text-base">
+          {item.summary}
+        </p>
+
+        <dl className="mt-6 grid gap-5 sm:grid-cols-2">
+          <div>
+            <dt className="text-sm font-semibold text-accent-text">What I built</dt>
+            <dd className="mt-1.5 text-sm leading-relaxed text-[var(--foreground)]/70">
+              {item.built}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-semibold text-accent-text">What I learned</dt>
+            <dd className="mt-1.5 text-sm leading-relaxed text-[var(--foreground)]/70">
+              {item.learned}
+            </dd>
+          </div>
+        </dl>
+
+        <Link
+          href={item.link.href}
+          className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]/80 transition-colors duration-300 hover:text-accent-text"
+        >
+          {item.link.label} →
+        </Link>
+      </motion.article>
+    </li>
+  );
+}
+
+function ExperienceSection() {
+  const reduce = useReducedMotion();
+  const listRef = useRef(null);
+  const [active, setActive] = useState(0);
+
+  // The accent line fills as the list scrolls through the viewport.
+  const { scrollYProgress } = useScroll({
+    target: listRef,
+    offset: ["start 70%", "end 60%"],
+  });
+  const progress = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  return (
+    // No overflow-hidden here: it would break the sticky intro column.
+    <section
+      id="experience"
+      className="relative mx-auto mt-28 max-w-6xl px-4 sm:px-6 md:mt-40"
+    >
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20">
+        {/* STICKY INTRO */}
+        <motion.div
+          initial={{ opacity: 0, y: reduce ? 0 : 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-50px" }}
+          transition={{ duration: reduce ? 0 : 0.8, ease: SMOOTH_EASE }}
+          className="lg:sticky lg:top-28 lg:self-start"
+        >
+          <p className="mb-4 text-xs uppercase tracking-[0.35em] text-accent-text sm:text-sm">
+            Experience
+          </p>
+          <h2 className="text-4xl font-black leading-tight text-[var(--foreground)] sm:text-5xl md:text-6xl">
+            My journey
+          </h2>
+          <p className="mt-5 max-w-md text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
+            How I went from building interfaces to shipping complete full-stack
+            applications with the PERN stack.
+          </p>
+
+          <div className="mt-8 max-w-md rounded-[24px] border border-[var(--foreground)]/10 bg-[var(--background)]/40 p-5">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--foreground)]">
+              <LiveDot />
+              {STATUS.title}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70">
+              {STATUS.text}
+            </p>
+            <Link
+              href="/contact"
+              className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]/80 transition-colors duration-300 hover:text-accent-text"
+            >
+              Get in touch →
+            </Link>
+          </div>
+        </motion.div>
+
+        {/* TIMELINE */}
+        <div ref={listRef} className="relative">
+          {/* rail: faint track + accent fill */}
+          <div
+            aria-hidden
+            className="absolute bottom-2 left-2 top-2 w-px bg-gradient-to-b from-[var(--foreground)]/15 to-transparent"
+          />
+          <motion.div
+            aria-hidden
+            style={{ scaleY: reduce ? 1 : progress }}
+            className="absolute bottom-2 left-2 top-2 w-px origin-top bg-gradient-to-b from-accent via-accent-2 to-transparent"
+          />
+
+          <ol>
+            {TIMELINE.map((item, i) => (
+              <TimelineEntry
+                key={item.id}
+                item={item}
+                index={i}
+                active={active}
+                onActive={setActive}
+                reduce={reduce}
+              />
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------
+// CONTACT (edit this block, the section renders from it)
+// Leave `email` or `linkedin` empty ("") to hide that row.
+// ------------------------------------------------------------
+
+const CONTACT = {
+  availability: "Open to freelance work and collaboration",
+  email: "", // e.g. "you@example.com" (adds an email row with a copy button)
+  linkedin: "", // e.g. "https://www.linkedin.com/in/your-handle"
+  github: "https://github.com/abdullahweb7072",
+  cv: "/Abdullah_Babar_CV.pdf",
+};
+
+const SERVICES = [
+  "Full-stack web applications",
+  "REST APIs and PostgreSQL databases",
+  "Animated, responsive React interfaces",
+];
+
+const ROW_CLASS =
+  "group flex items-center gap-4 border-b border-[var(--foreground)]/10 py-5";
+
+const ICON_BOX_CLASS =
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.04] text-lg text-[var(--foreground)]/80 transition-colors duration-300 group-hover:border-accent/40 group-hover:text-accent-text";
+
+const stripProtocol = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+function ChannelRow({ channel }) {
+  const { Icon, title, sub, href, download, external } = channel;
+  const linkProps = download
+    ? { download: true }
+    : external
+    ? { target: "_blank", rel: "noopener noreferrer" }
+    : {};
+
+  return (
+    <a href={href} {...linkProps} className={ROW_CLASS}>
+      <span className={ICON_BOX_CLASS}>
+        <Icon />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-[var(--foreground)]">{title}</span>
+        <span className="block truncate text-sm text-[var(--foreground)]/60">{sub}</span>
+      </span>
+      <span
+        aria-hidden
+        className="text-[var(--foreground)]/40 transition-all duration-300 group-hover:translate-x-1 group-hover:text-accent-text"
+      >
+        →
+      </span>
+    </a>
+  );
+}
+
+function EmailRow({ email }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard can be blocked; the mailto link still works.
+    }
+  };
+
+  return (
+    <div className={ROW_CLASS}>
+      <a href={`mailto:${email}`} className="flex min-w-0 flex-1 items-center gap-4">
+        <span className={ICON_BOX_CLASS}>
+          <FaEnvelope />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-[var(--foreground)]">Email</span>
+          <span className="block truncate text-sm text-[var(--foreground)]/60">{email}</span>
+        </span>
+      </a>
+      <button
+        type="button"
+        onClick={copy}
+        className="shrink-0 rounded-full border border-[var(--foreground)]/15 px-3.5 py-1.5 text-xs font-medium text-[var(--foreground)]/80 transition-colors duration-300 hover:border-accent/40 hover:text-accent-text"
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <span className="sr-only" aria-live="polite">
+        {copied ? "Email address copied" : ""}
+      </span>
+    </div>
+  );
+}
+
+function ContactSection() {
+  const reduce = useReducedMotion();
+
+  const channels = [
+    CONTACT.github && {
+      key: "github",
+      Icon: FaGithub,
+      title: "GitHub",
+      sub: stripProtocol(CONTACT.github),
+      href: CONTACT.github,
+      external: true,
+    },
+    CONTACT.linkedin && {
+      key: "linkedin",
+      Icon: FaLinkedinIn,
+      title: "LinkedIn",
+      sub: stripProtocol(CONTACT.linkedin),
+      href: CONTACT.linkedin,
+      external: true,
+    },
+    CONTACT.cv && {
+      key: "cv",
+      Icon: FaDownload,
+      title: "Résumé",
+      sub: "Download CV (PDF)",
+      href: CONTACT.cv,
+      download: true,
+    },
+  ].filter(Boolean);
+
+  return (
+    <section
+      id="contact"
+      className="relative mx-auto mt-28 max-w-6xl px-4 pb-24 sm:px-6 md:mt-40 md:pb-32"
+    >
+      <div className="pointer-events-none absolute left-1/2 top-0 hidden h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-accent/[0.06] blur-[110px] md:block transform-gpu" />
+
+      <motion.div
+        initial={{ opacity: 0, y: reduce ? 0 : 30 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-60px" }}
+        transition={{ duration: reduce ? 0 : 0.8, ease: SMOOTH_EASE }}
+        className="relative z-10 rounded-[32px] border border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.03] p-7 sm:p-10 lg:p-14"
+      >
+        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16">
+          {/* LEFT: the pitch */}
+          <div>
+            <p className="mb-5 text-xs uppercase tracking-[0.35em] text-accent-text sm:text-sm">
+              Contact
+            </p>
+
+            <h2 className="text-4xl font-black leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-5xl md:text-6xl">
+              Have an idea? <span className="block">Let’s build it.</span>
+            </h2>
+
+            <p className="mt-6 max-w-lg text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
+              I take on full-stack projects from the first database schema to the
+              last animation. Tell me what you’re building and I’ll get back to you.
+            </p>
+
+            <ul className="mt-8 space-y-3">
+              {SERVICES.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-center gap-3 text-sm text-[var(--foreground)]/80 sm:text-base"
+                >
+                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-10 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+              <Link
+                href="/contact"
+                className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-accent to-accent-2 px-7 py-3.5 font-semibold text-white shadow-[0_10px_30px_var(--accent-soft)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_15px_40px_var(--accent-soft)]"
+              >
+                Start a project →
+              </Link>
+
+              {CONTACT.availability && (
+                <div className="flex items-center gap-2.5 text-sm text-[var(--foreground)]/70">
+                  <LiveDot />
+                  {CONTACT.availability}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT: other ways to reach me */}
+          <div>
+            <p className="mb-4 text-sm font-semibold text-[var(--foreground)]/60">
+              Other ways to reach me
+            </p>
+            <div className="border-t border-[var(--foreground)]/10">
+              {CONTACT.email && <EmailRow email={CONTACT.email} />}
+              {channels.map((channel, i) => (
+                <motion.div
+                  key={channel.key}
+                  initial={{ opacity: 0, y: reduce ? 0 : 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{
+                    delay: reduce ? 0 : 0.15 + i * 0.08,
+                    duration: reduce ? 0 : 0.6,
+                    ease: SMOOTH_EASE,
+                  }}
+                >
+                  <ChannelRow channel={channel} />
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    </section>
+  );
+}
+
 export default function Home() {
-  const [expanded, setExpanded] = useState(false);
+  const reduce = useReducedMotion();
 
-  // ============================================================
-  // PROJECTS DATA
-  // ============================================================
-
-  const projects = [
-    {
-      title: "ChatHub",
-      image: "/projects/chathub.PNG",
-      live: "https://chathub-9bet.onrender.com",
-      techs: ["Next.js", "Node.js", "PostgreSQL"],
-    },
-    {
-      title: "Image Tools",
-      image: "/projects/img-tool.PNG",
-      live: "https://image-tool-project-ku6s.vercel.app/",
-      techs: ["Next.js", "React", "API"],
-    },
-    {
-      title: "Luxury Cars Site",
-      image: "/projects/car-site.jpg",
-      live: "https://abdullah-cars.netlify.app/",
-      techs: ["Next.js", "React", "Tailwind"],
-    },
-  ];
-
-  // ============================================================
-  // PERN STACK ORBITAL DATA
-  // ============================================================
-
-  const pernSkills = [
-    {
-      icon: <SiPostgresql className="text-blue-400 text-3xl md:text-5xl" />,
-      name: "PostgreSQL",
-      angle: 0,
-    },
-    {
-      icon: <SiExpress className="text-[var(--foreground)] text-3xl md:text-5xl" />,
-      name: "Express.js",
-      angle: 45,
-    },
-    {
-      icon: <FaReact className="text-cyan-400 text-3xl md:text-5xl" />,
-      name: "React",
-      angle: 90,
-    },
-    {
-      icon: <FaNodeJs className="text-green-500 text-3xl md:text-5xl" />,
-      name: "Node.js",
-      angle: 135,
-    },
-    {
-      icon: <SiNextdotjs className="text-[var(--foreground)] text-3xl md:text-5xl" />,
-      name: "Next.js",
-      angle: 180,
-    },
-    {
-      icon: <FaJs className="text-yellow-400 text-3xl md:text-5xl" />,
-      name: "JavaScript",
-      angle: 225,
-    },
-    {
-      icon: <FaHtml5 className="text-orange-500 text-3xl md:text-5xl" />,
-      name: "HTML5",
-      angle: 270,
-    },
-    {
-      icon: <FaCss3Alt className="text-blue-500 text-3xl md:text-5xl" />,
-      name: "CSS3",
-      angle: 315,
-    },
-  ];
+  // The flow pulses only run while the skills section is near the viewport.
+  const skillsRef = useRef(null);
+  const skillsInView = useInView(skillsRef, { margin: "200px 0px 200px 0px" });
+  const pulsesActive = skillsInView && !reduce;
 
   return (
     <ClientWrapper>
-      <section className="relative min-h-screen overflow-x-hidden bg-transparent transition-colors duration-500">
-        <ThemeToggle />
+      <section className="relative min-h-screen overflow-x-clip bg-transparent transition-colors duration-500">
+        {/* The navbar already shows a theme toggle on desktop; keep this one for phones */}
+        <div className="md:hidden">
+          <ThemeToggle />
+        </div>
 
-        {/* BACKGROUND GLOWS */}
-        <div className="pointer-events-none absolute left-[-120px] top-20 h-72 w-72 rounded-full bg-blue-300/20 blur-3xl dark:bg-white/5 sm:h-96 sm:w-96 transform-gpu" />
-        <div className="pointer-events-none absolute right-[-120px] top-[500px] h-72 w-72 rounded-full bg-purple-300/20 blur-3xl dark:bg-white/5 sm:h-96 sm:w-96 transform-gpu" />
+        {/* BACKGROUND GLOWS (large blurs are skipped on phones) */}
+        <div className="pointer-events-none absolute left-[-120px] top-20 hidden h-72 w-72 rounded-full bg-accent/20 blur-3xl dark:bg-white/5 sm:block sm:h-96 sm:w-96 transform-gpu" />
+        <div className="pointer-events-none absolute right-[-120px] top-[500px] hidden h-72 w-72 rounded-full bg-accent-2/20 blur-3xl dark:bg-white/5 sm:block sm:h-96 sm:w-96 transform-gpu" />
 
         {/* ========================================================
             HERO SECTION
         ======================================================== */}
-        <section className="relative z-10">
+        <section id="hero" className="relative z-10">
           <div className="mx-auto flex min-h-[auto] w-full max-w-7xl items-center px-5 pb-20 pt-28 sm:px-8 sm:pb-24 sm:pt-32 md:min-h-screen md:px-10 md:py-20">
-            <div className="grid w-full grid-cols-1  items-center gap-12 md:grid-cols-2 md:gap-14 lg:gap-20">
-              
+            <div className="grid w-full grid-cols-1 items-center gap-12 md:grid-cols-2 md:gap-14 lg:gap-20">
               {/* HERO LEFT CONTENT */}
               <motion.div
                 initial={{ opacity: 0, x: -40 }}
@@ -150,7 +722,7 @@ export default function Home() {
                   initial={{ opacity: 0, y: -12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1, duration: 0.6, ease: SMOOTH_EASE }}
-                  className="text-xs font-semibold uppercase tracking-[0.3em] text-blue-500 sm:text-sm"
+                  className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-text sm:text-sm"
                 >
                   PERN Stack Developer
                 </motion.p>
@@ -162,9 +734,7 @@ export default function Home() {
                   className="text-3xl font-extrabold leading-[1.12] tracking-tight text-[var(--foreground)] sm:text-4xl md:text-5xl lg:text-6xl xl:text-[4.2rem]"
                 >
                   I build{" "}
-                  <span className="text-blue-600 dark:text-blue-400">
-                    modern, scalable
-                  </span>{" "}
+                  <span className="text-accent-text">modern, scalable</span>{" "}
                   & animated full-stack web experiences
                 </motion.h1>
 
@@ -190,7 +760,7 @@ export default function Home() {
                   {["PostgreSQL", "Express.js", "React", "Node.js"].map((tech) => (
                     <span
                       key={tech}
-                      className="rounded-full border border-blue-500/20 bg-blue-500/[0.06] px-3 py-1.5 text-xs text-[var(--foreground)]/70 backdrop-blur-xl transition-all duration-300 hover:border-blue-500/40 hover:bg-blue-500/10"
+                      className="rounded-full border border-accent/20 bg-accent/[0.06] px-3 py-1.5 text-xs text-[var(--foreground)]/70 transition-all duration-300 hover:border-accent/40 hover:bg-accent/10"
                     >
                       {tech}
                     </span>
@@ -206,14 +776,14 @@ export default function Home() {
                 >
                   <Link
                     href="#projects"
-                    className="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 px-6 py-3 font-semibold text-white shadow-[0_10px_30px_rgba(37,99,235,0.15)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_15px_40px_rgba(37,99,235,0.3)]"
+                    className="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-accent to-accent-2 px-6 py-3 font-semibold text-white shadow-[0_10px_30px_var(--accent-soft)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_15px_40px_var(--accent-soft)]"
                   >
                     View Work →
                   </Link>
 
                   <Link
                     href="/contact"
-                    className="inline-flex items-center justify-center rounded-lg border border-blue-500 px-6 py-3 font-semibold text-blue-600 transition-all duration-300 hover:-translate-y-1 hover:bg-blue-600 hover:text-white dark:text-white"
+                    className="inline-flex items-center justify-center rounded-lg border border-accent px-6 py-3 font-semibold text-accent-text transition-all duration-300 hover:-translate-y-1 hover:bg-accent hover:text-white dark:text-white"
                   >
                     Contact Me →
                   </Link>
@@ -228,7 +798,7 @@ export default function Home() {
                 </motion.div>
               </motion.div>
 
-              {/* HERO RIGHT PORTRAIT */}
+              {/* HERO RIGHT: MASCOT */}
               <motion.div
                 initial={{ opacity: 0, x: 40, scale: 0.98 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
@@ -236,23 +806,14 @@ export default function Home() {
                 className="order-1 flex w-full items-center justify-center md:order-2 transform-gpu"
               >
                 <div className="relative flex w-full max-w-[290px] items-center justify-center sm:max-w-[350px] md:max-w-[420px] lg:max-w-[470px]">
-                  
                   {/* GLOWS */}
-                  <div className="pointer-events-none absolute bottom-[5%] left-1/2 h-[65%] w-[70%] -translate-x-1/2 rounded-full bg-blue-500/15 blur-[90px] dark:bg-blue-500/20 transform-gpu" />
-                  <div className="pointer-events-none absolute bottom-[15%] left-1/2 h-[40%] w-[45%] -translate-x-1/2 rounded-full bg-indigo-500/10 blur-[70px] transform-gpu" />
+                  <div className="pointer-events-none absolute bottom-[5%] left-1/2 h-[65%] w-[70%] -translate-x-1/2 rounded-full bg-accent/15 blur-[60px] dark:bg-accent/20 transform-gpu" />
 
-                
-
-                  {/* HERO IMAGE */}
-                  <motion.div
-                    animate={{ y: [0, -6, 0] }}
-                    transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-                    className="relative z-10 w-full transform-gpu will-change-transform"
-                  >
+                  <div className="relative z-10 w-full">
                     <MouseTrackingMascot />
-                  </motion.div>
+                  </div>
 
-                  <div className="pointer-events-none absolute bottom-0 left-1/2 z-0 h-7 w-[60%] -translate-x-1/2 rounded-full bg-black/15 blur-2xl dark:bg-black/30 transform-gpu" />
+                  <div className="pointer-events-none absolute bottom-0 left-1/2 z-0 h-7 w-[60%] -translate-x-1/2 rounded-full bg-black/15 blur-xl dark:bg-black/30 transform-gpu" />
                 </div>
               </motion.div>
             </div>
@@ -268,12 +829,10 @@ export default function Home() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-50px" }}
           transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-          className="relative z-10 mt-4 border-t border-white/[0.06] py-20 md:mt-8 md:py-24 transform-gpu"
+          className="relative z-10 mt-4 border-t border-[var(--foreground)]/[0.06] py-20 md:mt-8 md:py-24 transform-gpu"
         >
-          <div className="pointer-events-none absolute left-1/2 top-10 h-[300px] w-[600px] -translate-x-1/2 rounded-full bg-blue-500/[0.06] blur-[120px] transform-gpu" />
-          <div className="pointer-events-none absolute bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-purple-500/[0.05] blur-[100px] transform-gpu" />
+          <div className="pointer-events-none absolute left-1/2 top-10 hidden h-[300px] w-[600px] -translate-x-1/2 rounded-full bg-accent/[0.06] blur-[100px] md:block transform-gpu" />
 
-          {/* SECTION HEADER */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -282,11 +841,11 @@ export default function Home() {
             className="relative z-10 mx-auto mb-14 max-w-6xl px-5 text-center sm:px-6 md:mb-16"
           >
             <div className="mb-4 flex items-center justify-center gap-3">
-              <span className="h-px w-8 bg-blue-500" />
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-blue-500 sm:text-sm">
+              <span className="h-px w-8 bg-accent" />
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-text sm:text-sm">
                 Selected Work
               </p>
-              <span className="h-px w-8 bg-blue-500" />
+              <span className="h-px w-8 bg-accent" />
             </div>
 
             <h2 className="text-4xl font-black leading-tight text-[var(--foreground)] sm:text-5xl md:text-6xl">
@@ -300,7 +859,6 @@ export default function Home() {
             </p>
           </motion.div>
 
-          {/* PROJECTS GRID */}
           <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-6">
             <motion.div
               initial="hidden"
@@ -313,753 +871,277 @@ export default function Home() {
               className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
             >
               {projects.map((project, i) => (
-                <motion.div
-                  key={project.title}
-                  variants={{
-                    hidden: { opacity: 0, y: 35 },
-                    visible: {
-                      opacity: 1,
-                      y: 0,
-                      transition: { duration: 0.7, ease: SMOOTH_EASE },
-                    },
-                  }}
-                  className="transform-gpu"
-                >
-                  <Link
-                    href={project.live}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group block"
-                  >
-                    <motion.article
-                      whileHover={{ y: -8 }}
-                      transition={SPRING_HOVER}
-                      className="relative h-full overflow-hidden rounded-[24px] border border-white/[0.09] bg-white/[0.025] shadow-[0_20px_60px_rgba(0,0,0,0.22)] backdrop-blur-2xl transition-all duration-500 group-hover:border-blue-500/30 group-hover:shadow-[0_30px_80px_rgba(0,0,0,0.35)] transform-gpu"
-                    >
-                      <div className="relative h-[220px] overflow-hidden sm:h-[250px]">
-                        <motion.div
-                          whileHover={{ scale: 1.05 }}
-                          transition={{ duration: 0.6, ease: SMOOTH_EASE }}
-                          className="absolute inset-0 transform-gpu"
-                        >
-                          <Image
-                            src={project.image}
-                            alt={project.title}
-                            fill
-                            className="object-cover brightness-[0.72] saturate-[0.85] transition-all duration-500 group-hover:brightness-[0.9] group-hover:saturate-100"
-                          />
-                        </motion.div>
-
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-
-                        {/* NUMBER */}
-                        <div className="absolute left-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-black/40 backdrop-blur-xl">
-                          <span className="text-xs font-bold text-white/80">
-                            {String(i + 1).padStart(2, "0")}
-                          </span>
-                        </div>
-
-                        {/* EXTERNAL ICON */}
-                        <div className="absolute right-4 top-4 z-20 flex h-10 w-10 translate-y-2 items-center justify-center rounded-xl border border-white/15 bg-black/40 opacity-0 backdrop-blur-xl transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-                          <span className="text-lg text-white">↗</span>
-                        </div>
-
-                        {/* CATEGORY */}
-                        <div className="absolute bottom-5 left-5 right-5 z-20">
-                          <span className="inline-flex items-center rounded-full border border-white/10 bg-white/10 px-3 py-1 text-[9px] uppercase tracking-[0.2em] text-white/70 backdrop-blur-xl">
-                            Full-Stack Project
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* CARD BODY */}
-                      <div className="p-5 sm:p-6">
-                        <h3 className="text-xl font-bold text-[var(--foreground)] transition-colors duration-300 group-hover:text-blue-500 sm:text-2xl">
-                          {project.title}
-                        </h3>
-
-                        <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/55">
-                          Modern web application focused on performance, responsive design and interactive user experience.
-                        </p>
-
-                        <div className="mt-5 flex flex-wrap gap-2">
-                          {project.techs.map((tech) => (
-                            <span
-                              key={tech}
-                              className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] text-[var(--foreground)]/55 transition-all duration-300 group-hover:border-blue-500/20 group-hover:text-[var(--foreground)]/70 sm:text-[11px]"
-                            >
-                              {tech}
-                            </span>
-                          ))}
-                        </div>
-
-                        <div className="my-5 h-px bg-white/[0.07]" />
-
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-[var(--foreground)]/45 transition-colors duration-300 group-hover:text-blue-500">
-                            View Project
-                          </span>
-                          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-[var(--foreground)]/50 transition-all duration-300 group-hover:translate-x-1 group-hover:border-blue-500/40 group-hover:text-blue-500">
-                            →
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/[0.05] via-transparent to-purple-500/[0.04] opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                    </motion.article>
-                  </Link>
-                </motion.div>
+                <ProjectCard key={project.title} project={project} index={i} />
               ))}
             </motion.div>
           </div>
         </motion.section>
 
         {/* ========================================================
-            ABOUT SECTION
+            ABOUT SECTION (bento grid, content in src/data/about.js)
         ======================================================== */}
-        <motion.section
-          id="about"
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-          className="relative mx-auto mt-28 max-w-7xl px-6 md:mt-40 transform-gpu"
-        >
-          <div className="pointer-events-none absolute left-[10%] top-20 h-[420px] w-[420px] rounded-full bg-blue-500/[0.05] blur-[130px] transform-gpu" />
-          <div className="pointer-events-none absolute bottom-0 right-[5%] h-[380px] w-[380px] rounded-full bg-purple-500/[0.04] blur-[130px] transform-gpu" />
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-            className="relative z-10 mb-16 text-center md:mb-24"
-          >
-            <p className="mb-4 text-xs uppercase tracking-[0.4em] text-blue-500 sm:text-sm">
-              About Me
-            </p>
-            <h2 className="text-4xl font-black leading-tight text-[var(--foreground)] sm:text-5xl md:text-7xl">
-              Building <span className="block">full-stack experiences</span>
-            </h2>
-          </motion.div>
-
-          <div className="relative z-10 grid items-center gap-12 lg:grid-cols-2 lg:gap-24">
-            {/* LEFT PROFILE CARD */}
-            <motion.div
-              initial={{ opacity: 0, x: -35 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.9, ease: SMOOTH_EASE }}
-              className="relative flex items-center justify-center transform-gpu"
-            >
-              <motion.div
-                whileHover={{ y: -6 }}
-                transition={SPRING_HOVER}
-                className="group relative h-[480px] w-full max-w-[470px] overflow-hidden rounded-[36px] border border-white/10 bg-white/[0.02] backdrop-blur-2xl shadow-[0_35px_100px_rgba(0,0,0,0.25)] sm:h-[590px] transform-gpu"
-              >
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-blue-500/[0.05] via-transparent to-purple-500/[0.05]" />
-                <div className="pointer-events-none absolute -top-28 left-1/2 h-[330px] w-[330px] -translate-x-1/2 rounded-full bg-blue-500/[0.10] blur-[100px] transform-gpu" />
-
-                {/* HEADER */}
-                <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between border-b border-white/[0.07] px-6 py-5 sm:px-8">
-                  <div className="flex items-center gap-3">
-                    <span className="h-2 w-2 rounded-full bg-blue-500 shadow-[0_0_14px_rgba(59,130,246,0.9)]" />
-                    <span className="text-[10px] uppercase tracking-[0.3em] text-[var(--foreground)]/50 sm:text-xs">
-                      01 / About
-                    </span>
-                  </div>
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-[var(--foreground)]/30 sm:text-xs">
-                    PERN
-                  </span>
-                </div>
-
-                {/* PORTRAIT IMAGE */}
-                <div className="absolute bottom-[110px] inset-x-0 top-[70px] flex items-end justify-center">
-                  <motion.div
-                    animate={{ scale: [1, 1.04, 1], opacity: [0.25, 0.38, 0.25] }}
-                    transition={{ repeat: Infinity, duration: 6, ease: "easeInOut" }}
-                    className="absolute bottom-8 h-[350px] w-[260px] rounded-full bg-blue-500/[0.10] blur-[80px] sm:h-[410px] sm:w-[310px] transform-gpu"
-                  />
-                  <div className="absolute bottom-0 h-[150px] w-[200px] rounded-full bg-purple-500/[0.06] blur-[65px] transform-gpu" />
-
-                  <motion.div
-                    animate={{ y: [0, -8, 0] }}
-                    transition={{ repeat: Infinity, duration: 6, ease: "easeInOut" }}
-                    className="relative z-20 flex h-full items-end justify-center transform-gpu will-change-transform"
-                  >
-                    <Image
-                      src="/my-img-bg-removed.png"
-                      alt="Abdullah Babar"
-                      width={420}
-                      height={620}
-                      priority
-                      className="h-[92%] w-auto max-w-[95%] select-none object-contain drop-shadow-[0_35px_70px_rgba(0,0,0,0.45)]"
-                    />
-                  </motion.div>
-                </div>
-
-                {/* CORNER BORDERS */}
-                <div className="pointer-events-none absolute left-0 top-0 h-16 w-16 rounded-tl-[36px] border-l-2 border-t-2 border-blue-500/60" />
-                <div className="pointer-events-none absolute right-0 top-0 h-16 w-16 rounded-tr-[36px] border-r border-t border-white/20" />
-                <div className="pointer-events-none absolute bottom-0 left-0 h-16 w-16 rounded-bl-[36px] border-b border-l border-white/20" />
-                <div className="pointer-events-none absolute bottom-0 right-0 h-16 w-16 rounded-br-[36px] border-b-2 border-r-2 border-purple-500/60" />
-
-                {/* BOTTOM CAPTION */}
-                <div className="absolute bottom-0 left-0 right-0 z-30 border-t border-white/[0.07] bg-[var(--background)]/20 px-6 py-4 backdrop-blur-xl sm:px-8">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="mb-1 text-[9px] uppercase tracking-[0.25em] text-[var(--foreground)]/30">Specialization</p>
-                      <p className="text-sm font-medium text-[var(--foreground)]/80">PERN Stack Developer</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
-                      <span className="text-[9px] uppercase tracking-[0.2em] text-[var(--foreground)]/40">Available for work</span>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-
-              {/* BADGES */}
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }}
-                className="absolute -right-2 top-20 z-40 hidden rounded-2xl border border-white/10 bg-[var(--background)]/70 px-4 py-3 shadow-[0_20px_50px_rgba(0,0,0,0.25)] backdrop-blur-xl sm:block sm:-right-5 transform-gpu will-change-transform"
-              >
-                <p className="mb-1 text-[9px] uppercase tracking-[0.2em] text-[var(--foreground)]/30">Stack</p>
-                <p className="text-xs font-medium text-[var(--foreground)]/80">PostgreSQL • Express</p>
-                <p className="text-xs font-medium text-[var(--foreground)]/80">React • Node.js</p>
-              </motion.div>
-
-              <motion.div
-                animate={{ y: [0, 6, 0] }}
-                transition={{ repeat: Infinity, duration: 5.5, ease: "easeInOut" }}
-                className="absolute -left-2 bottom-20 z-40 hidden rounded-2xl border border-white/10 bg-[var(--background)]/70 px-4 py-3 shadow-[0_20px_50px_rgba(0,0,0,0.25)] backdrop-blur-xl sm:block sm:-left-5 transform-gpu will-change-transform"
-              >
-                <p className="mb-1 text-[9px] uppercase tracking-[0.2em] text-[var(--foreground)]/30">Focus</p>
-                <p className="text-xs font-medium text-[var(--foreground)]/80">Full-Stack • UI • Motion</p>
-              </motion.div>
-            </motion.div>
-
-            {/* RIGHT DESCRIPTION BLOCKS */}
-            <motion.div
-              initial={{ opacity: 0, x: 35 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.9, ease: SMOOTH_EASE }}
-              className="space-y-6 md:space-y-8 transform-gpu"
-            >
-              {/* BLOCK 1 */}
-              <motion.div
-                whileHover={{ y: -6, scale: 1.01 }}
-                transition={SPRING_HOVER}
-                className="group relative overflow-hidden rounded-[28px] border border-white/10 bg-transparent p-6 backdrop-blur-2xl sm:rounded-[32px] sm:p-8 transform-gpu"
-              >
-                <div className="absolute -right-24 -top-24 h-48 w-48 rounded-full bg-blue-500/[0.07] blur-[70px] opacity-0 transition-opacity duration-500 group-hover:opacity-100 transform-gpu" />
-                <p className="relative z-10 mb-4 text-xs uppercase tracking-[0.3em] text-blue-400 sm:text-sm">
-                  Full-Stack Development
-                </p>
-                <h3 className="relative z-10 mb-4 text-2xl font-bold text-[var(--foreground)] sm:text-3xl">
-                  Building complete digital products
-                </h3>
-                <p className="relative z-10 text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
-                  I enjoy building applications from database to interface —
-                  designing PostgreSQL schemas, developing REST APIs with Express.js
-                  and Node.js, and creating polished React experiences on top.
-                </p>
-                <div className="relative z-10 mt-6 flex flex-wrap gap-2 sm:gap-3">
-                  {["PostgreSQL", "Express.js", "React", "Node.js"].map((item) => (
-                    <div key={item} className="rounded-full border border-white/10 bg-transparent px-3 py-1.5 text-xs text-[var(--foreground)]/70 sm:px-4 sm:py-2 sm:text-sm">
-                      {item}
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-
-              {/* BLOCK 2 */}
-              <motion.div
-                whileHover={{ y: -6, scale: 1.01 }}
-                transition={SPRING_HOVER}
-                className="group relative overflow-hidden rounded-[28px] border border-white/10 bg-transparent p-6 backdrop-blur-2xl sm:rounded-[32px] sm:p-8 transform-gpu"
-              >
-                <div className="absolute -bottom-24 -right-24 h-48 w-48 rounded-full bg-purple-500/[0.07] blur-[70px] opacity-0 transition-opacity duration-500 group-hover:opacity-100 transform-gpu" />
-                <p className="relative z-10 mb-4 text-xs uppercase tracking-[0.3em] text-purple-400 sm:text-sm">
-                  Vision
-                </p>
-                <h3 className="relative z-10 mb-4 text-2xl font-bold text-[var(--foreground)] sm:text-3xl">
-                  Blending architecture with experience
-                </h3>
-                <p className="relative z-10 text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
-                  My goal is to combine reliable backend architecture with
-                  beautiful frontend experiences — creating applications that
-                  are scalable, fast, responsive and memorable.
-                </p>
-                <div className="relative z-10 mt-6 flex flex-wrap gap-2 sm:gap-3">
-                  {["REST APIs", "Performance", "UX", "Scalability"].map((item) => (
-                    <div key={item} className="rounded-full border border-white/10 bg-transparent px-3 py-1.5 text-xs text-[var(--foreground)]/70 sm:px-4 sm:py-2 sm:text-sm">
-                      {item}
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            </motion.div>
-          </div>
-        </motion.section>
+        <AboutSection />
 
         {/* ========================================================
-            SKILLS SECTION (ORBITAL & CARDS)
+            SKILLS SECTION (REQUEST-FLOW DIAGRAM + BENTO GRID)
         ======================================================== */}
-        <motion.section
+        <section
+          ref={skillsRef}
           id="skills"
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-          className="relative mx-auto mt-28 max-w-7xl overflow-hidden px-4 sm:px-6 md:mt-40 transform-gpu"
+          className="relative mx-auto mt-28 max-w-7xl overflow-hidden px-4 sm:px-6 md:mt-40"
         >
-          <div className="mb-16 text-center md:mb-24">
-            <p className="mb-4 text-xs uppercase tracking-[0.35em] text-blue-500 sm:text-sm">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-50px" }}
+            transition={{ duration: 0.8, ease: SMOOTH_EASE }}
+            className="mb-14 text-center md:mb-20"
+          >
+            <p className="mb-4 text-xs uppercase tracking-[0.35em] text-accent-text sm:text-sm">
               PERN Stack & Expertise
             </p>
             <h2 className="text-4xl font-black text-[var(--foreground)] sm:text-5xl md:text-7xl">
               My Skills
             </h2>
             <p className="mx-auto mt-6 max-w-2xl text-base text-[var(--foreground)]/70 sm:text-lg">
-              From PostgreSQL databases and Node.js APIs to React interfaces
-              and modern motion design, I build across the full application stack.
+              Follow a request through the stack: from the React interface to
+              the Express API and into PostgreSQL, and back again.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="relative flex min-h-[800px] items-center justify-center sm:min-h-[850px] md:min-h-[900px]">
-            {/* RINGS */}
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 60, ease: "linear" }}
-              className="absolute h-[280px] w-[280px] rounded-full border border-blue-500/10 sm:h-[500px] sm:w-[500px] md:h-[700px] md:w-[700px] transform-gpu"
-            />
-            <motion.div
-              animate={{ rotate: -360 }}
-              transition={{ repeat: Infinity, duration: 40, ease: "linear" }}
-              className="absolute h-[200px] w-[200px] rounded-full border border-white/10 sm:h-[380px] sm:w-[380px] md:h-[540px] md:w-[540px] transform-gpu"
-            />
-
-            {/* FRONTEND CARD */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.15, duration: 0.8, ease: SMOOTH_EASE }}
-              animate={{ y: [0, -10, 0] }}
-              className="absolute top-0 left-1/2 w-full max-w-[280px] -translate-x-1/2 rounded-[24px] border border-white/10 p-5 shadow-[0_20px_60px_rgba(0,0,0,0.25)] backdrop-blur-2xl sm:left-0 sm:top-10 sm:w-[240px] sm:translate-x-0 md:w-[260px] md:rounded-[28px] md:p-6 transform-gpu"
-            >
-              <div className="mb-4 flex items-center gap-4 md:mb-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/10 md:h-14 md:w-14">
-                  <FaReact className="text-2xl text-cyan-400 md:text-3xl" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-[var(--foreground)] md:text-xl">Frontend</h3>
-                  <p className="text-xs text-[var(--foreground)]/60 md:text-sm">React Ecosystem</p>
-                </div>
-              </div>
-              <p className="text-xs leading-relaxed text-[var(--foreground)]/70 md:text-[15px]">
-                Building responsive and interactive interfaces with React, Next.js, Tailwind CSS and modern animation systems.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2 md:mt-5">
-                {["React", "Next.js", "Tailwind"].map((item) => (
-                  <span key={item} className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-[var(--foreground)]/70 md:text-xs">
-                    {item}
-                  </span>
-                ))}
-              </div>
-            </motion.div>
-
-            {/* BACKEND CARD */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.3, duration: 0.8, ease: SMOOTH_EASE }}
-              animate={{ y: [0, 10, 0] }}
-              className="absolute bottom-0 left-1/2 w-full max-w-[280px] -translate-x-1/2 rounded-[24px] border border-white/10 p-5 shadow-[0_20px_60px_rgba(0,0,0,0.25)] backdrop-blur-2xl sm:bottom-10 sm:left-auto sm:right-0 sm:w-[240px] sm:translate-x-0 md:w-[260px] md:rounded-[28px] md:p-6 transform-gpu"
-            >
-              <div className="mb-4 flex items-center gap-4 md:mb-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-green-500/10 md:h-14 md:w-14">
-                  <FaNodeJs className="text-2xl text-green-500 md:text-3xl" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-[var(--foreground)] md:text-xl">Backend</h3>
-                  <p className="text-xs text-[var(--foreground)]/60 md:text-sm">APIs & Architecture</p>
-                </div>
-              </div>
-              <p className="text-xs leading-relaxed text-[var(--foreground)]/70 md:text-[15px]">
-                Developing scalable REST APIs and backend systems with Node.js, Express.js and PostgreSQL.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2 md:mt-5">
-                {["Node.js", "Express.js", "PostgreSQL"].map((item) => (
-                  <span key={item} className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-[var(--foreground)]/70 md:text-xs">
-                    {item}
-                  </span>
-                ))}
-              </div>
-            </motion.div>
-
-            {/* ROTATING SKILLS CONTAINER */}
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 40, ease: "linear" }}
-              className="absolute h-[220px] w-[220px] sm:h-[420px] sm:w-[420px] md:h-[560px] md:w-[560px] transform-gpu"
-            >
-              {pernSkills.map((skill, i) => {
-                const radius = expanded
-                  ? typeof window !== "undefined" && window.innerWidth < 640
-                    ? 110
-                    : typeof window !== "undefined" && window.innerWidth < 768
-                    ? 175
-                    : 245
-                  : 0;
-
-                const x = Math.cos((skill.angle * Math.PI) / 180) * radius;
-                const y = Math.sin((skill.angle * Math.PI) / 180) * radius;
-
-                return (
+          {/* FLOW DIAGRAM */}
+          <div className="mx-auto max-w-6xl">
+            <div className="grid grid-cols-1 items-stretch lg:grid-cols-[1fr_minmax(80px,140px)_1fr_minmax(80px,140px)_1fr]">
+              {FLOW_NODES.map((node, i) => (
+                <div key={node.key} className="contents">
                   <motion.div
-                    key={skill.name}
-                    animate={{
-                      x,
-                      y,
-                      opacity: expanded ? 1 : 0,
-                      scale: expanded ? 1 : 0,
-                    }}
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: "-40px" }}
                     transition={{
-                      delay: i * 0.04,
-                      duration: 0.7,
-                      type: "spring",
-                      stiffness: 140,
-                      damping: 18,
+                      delay: reduce ? 0 : i * 0.5,
+                      duration: reduce ? 0 : 0.7,
+                      ease: SMOOTH_EASE,
                     }}
-                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 transform-gpu"
+                    className="mx-auto w-full max-w-md lg:max-w-none"
                   >
-                    <motion.div
-                      animate={{ rotate: -360 }}
-                      transition={{ repeat: Infinity, duration: 40, ease: "linear" }}
-                      className="transform-gpu"
-                    >
-                      <motion.div
-                        whileHover={{ scale: 1.1, y: -6 }}
-                        transition={SPRING_HOVER}
-                        className="flex h-16 w-16 flex-col items-center justify-center gap-1 rounded-[18px] border border-white/10 backdrop-blur-2xl shadow-[0_15px_50px_rgba(0,0,0,0.3)] sm:h-24 sm:w-24 sm:rounded-[22px] md:h-28 md:w-28 md:gap-3 md:rounded-[30px]"
-                      >
-                        {skill.icon}
-                        <span className="px-1 text-center text-[8px] text-[var(--foreground)] sm:text-xs md:text-sm">
-                          {skill.name}
+                    <div className="h-full rounded-[28px] border border-[var(--foreground)]/10 bg-[var(--background)]/40 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.2)] backdrop-blur-md md:p-7">
+                      <div className="mb-5 flex items-center justify-between gap-3">
+                        <div
+                          className={`flex h-12 w-12 items-center justify-center rounded-2xl md:h-14 md:w-14 ${node.tint}`}
+                        >
+                          <node.Icon className={`text-2xl md:text-3xl ${node.iconColor}`} />
+                        </div>
+                        <span className="rounded-full border border-[var(--foreground)]/10 px-3 py-1 text-xs text-[var(--foreground)]/60">
+                          {node.layer}
                         </span>
-                      </motion.div>
-                    </motion.div>
+                      </div>
+                      <h3 className="text-xl font-bold text-[var(--foreground)] md:text-2xl">
+                        {node.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70 md:text-[15px]">
+                        {node.desc}
+                      </p>
+                      <div className="mt-5 flex flex-wrap gap-2">
+                        {node.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full border border-[var(--foreground)]/10 px-2.5 py-1 text-[11px] text-[var(--foreground)]/70 md:text-xs"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   </motion.div>
-                );
-              })}
-            </motion.div>
 
-            {/* CENTER TRIGGER BUTTON */}
-            <motion.button
-              whileTap={{ scale: 0.95 }}
-              whileHover={{ scale: 1.06 }}
-              transition={SPRING_HOVER}
-              onClick={() => setExpanded(!expanded)}
-              className="relative z-30 flex h-24 w-24 flex-col items-center justify-center overflow-hidden rounded-full border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.4)] backdrop-blur-3xl sm:h-36 sm:w-36 md:h-44 md:w-44 transform-gpu"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-blue-500/20 to-purple-500/20" />
-              <motion.div
-                animate={{ scale: [1, 1.18, 1], opacity: [0.3, 0.6, 0.3] }}
-                transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-                className="absolute inset-0 rounded-full border border-blue-400/20 transform-gpu"
-              />
-              <div className="relative z-10 px-2 text-center">
-                <h3 className="text-xs font-bold text-[var(--foreground)] sm:text-xl md:text-2xl">
-                  {expanded ? "Close" : "Click To Explore"}
-                </h3>
-                <p className="mt-0.5 text-[9px] text-[var(--foreground)]/70 sm:mt-1 sm:text-xs md:text-sm">
-                  PERN Stack
-                </p>
-              </div>
-            </motion.button>
-          </div>
-        </motion.section>
-
-        {/* ========================================================
-            EXPERIENCE SECTION
-        ======================================================== */}
-        <motion.section
-          id="experience"
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.9, ease: SMOOTH_EASE }}
-          className="relative mx-auto mt-28 max-w-7xl overflow-hidden px-6 md:mt-40 transform-gpu"
-        >
-          <div className="pointer-events-none absolute -top-20 left-0 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl transform-gpu" />
-          <div className="pointer-events-none absolute bottom-0 right-0 h-72 w-72 rounded-full bg-purple-500/10 blur-3xl transform-gpu" />
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-            className="relative z-10 mb-16 text-center md:mb-24"
-          >
-            <p className="mb-4 text-xs uppercase tracking-[0.4em] text-blue-500 sm:text-sm">
-              Journey
-            </p>
-            <h2 className="text-4xl font-black leading-tight text-[var(--foreground)] sm:text-5xl md:text-7xl">
-              Experience
-            </h2>
-            <p className="mx-auto mt-6 max-w-2xl text-base text-[var(--foreground)]/70 sm:text-lg">
-              My journey building full-stack applications, scalable backend systems and immersive frontend experiences with the PERN ecosystem.
-            </p>
-          </motion.div>
-
-          {/* TIMELINE */}
-          <div className="relative mx-auto max-w-5xl">
-            <div className="absolute left-1/2 top-0 hidden h-full w-[2px] -translate-x-1/2 bg-gradient-to-b from-blue-500/0 via-blue-500/40 to-purple-500/0 md:block" />
-
-            {[
-              {
-                title: "Frontend Development",
-                year: "2025",
-                desc: "Built modern responsive interfaces and interactive web experiences using React, Next.js, Tailwind CSS and Framer Motion.",
-                tech: ["React", "Next.js", "Tailwind"],
-                side: "left",
-              },
-              {
-                title: "PERN Stack Development",
-                year: "2026",
-                desc: "Expanded into full-stack development by building applications with PostgreSQL, Express.js, React and Node.js, including REST APIs and database-driven features.",
-                tech: ["PostgreSQL", "Express.js", "Node.js"],
-                side: "right",
-              },
-              {
-                title: "Full-Stack Projects",
-                year: "Present",
-                desc: "Continuously building real-world applications while improving backend architecture, API design, authentication, database management, performance and premium UI.",
-                tech: ["PERN", "REST APIs", "Performance"],
-                side: "left",
-              },
-            ].map((item, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-40px" }}
-                transition={{ delay: i * 0.15, duration: 0.8, ease: SMOOTH_EASE }}
-                className={`relative mb-12 flex md:mb-24 ${
-                  item.side === "right" ? "md:justify-end" : "md:justify-start"
-                } transform-gpu`}
-              >
-                <motion.div
-                  animate={{ scale: [1, 1.25, 1], opacity: [0.5, 1, 0.5] }}
-                  transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-                  className="absolute left-1/2 top-10 z-20 hidden h-6 w-6 -translate-x-1/2 rounded-full bg-blue-500 shadow-[0_0_35px_rgba(59,130,246,0.9)] md:flex transform-gpu"
-                />
-
-                <motion.div
-                  whileHover={{ y: -6, scale: 1.01 }}
-                  transition={SPRING_HOVER}
-                  className="relative w-full overflow-hidden rounded-[28px] border border-white/10 p-6 backdrop-blur-3xl shadow-[0_20px_70px_rgba(0,0,0,0.25)] md:w-[44%] md:rounded-[34px] md:p-8 transform-gpu"
-                >
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/10 via-transparent to-purple-500/10 opacity-0 transition-opacity duration-500 hover:opacity-100" />
-
-                  <div className="relative z-10 mb-4 flex items-center justify-between md:mb-6">
-                    <div>
-                      <p className="mb-1 text-xs uppercase tracking-[0.3em] text-blue-400 sm:mb-2 sm:text-sm">Experience</p>
-                      <h3 className="text-xl font-black text-[var(--foreground)] sm:text-2xl md:text-3xl">{item.title}</h3>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 px-3 py-1.5 text-xs text-[var(--foreground)] backdrop-blur-xl sm:px-5 sm:py-2 sm:text-sm">
-                      {item.year}
-                    </div>
-                  </div>
-
-                  <p className="relative z-10 text-sm leading-relaxed text-[var(--foreground)]/70 sm:text-base md:text-lg">
-                    {item.desc}
-                  </p>
-
-                  <div className="relative z-10 mt-6 flex flex-wrap gap-2 sm:mt-8 sm:gap-3">
-                    {item.tech.map((tag) => (
-                      <div key={tag} className="rounded-2xl border border-white/10 px-3 py-1.5 text-xs text-[var(--foreground)]/80 backdrop-blur-xl sm:px-4 sm:py-2 sm:text-sm">
-                        {tag}
-                      </div>
-                    ))}
-                  </div>
-                </motion.div>
-              </motion.div>
-            ))}
-          </div>
-        </motion.section>
-
-        {/* ========================================================
-            CONTACT SECTION
-        ======================================================== */}
-        <motion.section
-          id="contact"
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.9, ease: SMOOTH_EASE }}
-          className="relative mx-auto mt-28 max-w-7xl overflow-hidden px-4 sm:px-6 md:mt-40 transform-gpu"
-        >
-          <div className="pointer-events-none absolute left-1/2 top-0 h-[700px] w-[700px] -translate-x-1/2 rounded-full blur-[140px] transform-gpu" />
-          <div className="pointer-events-none absolute bottom-0 right-0 h-[400px] w-[400px] rounded-full blur-[120px] transform-gpu" />
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-            className="relative z-10 mb-16 text-center md:mb-24"
-          >
-            <p className="mb-4 text-xs uppercase tracking-[0.4em] text-blue-500 sm:text-sm">
-              Contact
-            </p>
-            <h2 className="text-4xl font-black leading-tight text-[var(--foreground)] sm:text-5xl md:text-7xl">
-              Let’s Build <span className="block">Something Amazing</span>
-            </h2>
-            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
-              Have an idea, product or collaboration in mind? Let’s build a scalable full-stack experience together.
-            </p>
-          </motion.div>
-
-          <div className="relative z-10 rounded-[28px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-3xl sm:rounded-[40px] sm:p-8">
-            <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
-              
-              {/* CONTACT LEFT */}
-              <motion.div
-                whileHover={{ y: -6, scale: 1.01 }}
-                transition={SPRING_HOVER}
-                className="relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.06] p-6 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-[40px] sm:rounded-[36px] sm:p-10 transform-gpu"
-              >
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/10 to-transparent" />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/10 to-purple-500/10" />
-
-                <div className="relative z-10">
-                  <p className="mb-4 text-xs uppercase tracking-[0.3em] text-blue-400 sm:mb-5 sm:text-sm">
-                    Why Work With Me
-                  </p>
-                  <h3 className="mb-4 text-2xl font-black text-[var(--foreground)] sm:mb-6 sm:text-4xl">
-                    Full-Stack Architecture & <br /> Premium Experiences
-                  </h3>
-                  <p className="text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
-                    I build complete web applications with PostgreSQL, Express.js, React and Node.js while maintaining a strong focus on polished UI, smooth interactions and performance.
-                  </p>
-
-                  <div className="mt-8 space-y-3 sm:mt-10 sm:space-y-4">
-                    {[
-                      "⚡ Fast & Scalable Applications",
-                      "🗄️ PostgreSQL Database Architecture",
-                      "🔌 Express.js REST APIs",
-                      "⚙️ Node.js Backend Systems",
-                      "🎨 Premium React Interfaces",
-                      "📱 Fully Responsive Experiences",
-                    ].map((item) => (
-                      <div
-                        key={item}
-                        className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-xs text-[var(--foreground)]/80 backdrop-blur-2xl sm:px-5 sm:py-4 sm:text-base"
-                      >
-                        {item}
-                      </div>
-                    ))}
-                  </div>
+                  {i < FLOW_NODES.length - 1 && (
+                    <FlowConnector
+                      label={FLOW_LINKS[i].label}
+                      delay={i * 0.5 + 0.35}
+                      active={pulsesActive}
+                      reduce={reduce}
+                    />
+                  )}
                 </div>
-              </motion.div>
-
-              {/* CONTACT RIGHT */}
-              <div className="flex flex-col gap-6 sm:gap-8">
-                <motion.div
-                  whileHover={{ y: -6, scale: 1.01 }}
-                  transition={SPRING_HOVER}
-                  className="relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.06] p-6 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-[40px] sm:rounded-[36px] sm:p-8 transform-gpu"
-                >
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/10 to-transparent" />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent" />
-
-                  <div className="relative z-10">
-                    <p className="mb-3 text-xs uppercase tracking-[0.3em] text-blue-400 sm:text-sm">Email</p>
-                    <h3 className="mb-3 text-2xl font-black text-[var(--foreground)] sm:mb-4 sm:text-3xl">Start a Project</h3>
-                    <p className="mb-6 text-sm leading-relaxed text-[var(--foreground)]/70 sm:mb-8 sm:text-base">
-                      Let’s discuss your idea and turn it into a scalable, modern full-stack product.
-                    </p>
-
-                    <Link
-                      href="/contact"
-                      className="group relative inline-flex w-full items-center justify-center overflow-hidden rounded-2xl px-8 py-4 font-semibold text-white sm:w-auto"
-                    >
-                      <span className="absolute inset-0 bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 transition-all duration-300 group-hover:scale-110" />
-                      <span className="relative z-10 transition-all duration-300 group-hover:tracking-wider">Email Me →</span>
-                    </Link>
-                  </div>
-                </motion.div>
-
-                <motion.div
-                  whileHover={{ y: -6, scale: 1.01 }}
-                  transition={SPRING_HOVER}
-                  className="relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.06] p-6 shadow-[0_20px_70px_rgba(0,0,0,0.3)] backdrop-blur-[40px] sm:rounded-[36px] sm:p-8 transform-gpu"
-                >
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/10 to-transparent" />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-purple-500/10 to-transparent" />
-
-                  <div className="relative z-10">
-                    <p className="mb-3 text-xs uppercase tracking-[0.3em] text-purple-400 sm:text-sm">Social</p>
-                    <h3 className="mb-3 text-2xl font-black text-[var(--foreground)] sm:mb-4 sm:text-3xl">Let’s Connect</h3>
-                    <p className="mb-6 text-sm leading-relaxed text-[var(--foreground)]/70 sm:mb-8 sm:text-base">
-                      Follow my journey, full-stack experiments, UI explorations and modern web creations.
-                    </p>
-
-                    <Link
-                      href="https://github.com/abdullahweb7072"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group relative inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl border border-white/10 px-8 py-4 font-semibold text-[var(--foreground)] sm:w-auto"
-                    >
-                      <span className="absolute inset-0 origin-left scale-x-0 bg-white transition-transform duration-300 group-hover:scale-x-100" />
-                      <FaGithub className="relative z-10 text-lg transition-colors duration-300 group-hover:text-black" />
-                      <span className="relative z-10 transition-colors duration-300 group-hover:tracking-wider group-hover:text-black">GitHub →</span>
-                    </Link>
-                  </div>
-                </motion.div>
-              </div>
+              ))}
             </div>
           </div>
-        </motion.section>
+
+          {/* BENTO GRID */}
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-60px" }}
+            variants={{
+              hidden: {},
+              visible: { transition: { staggerChildren: reduce ? 0 : 0.1 } },
+            }}
+            className="mx-auto mt-16 grid max-w-6xl grid-cols-1 gap-5 md:mt-24 md:grid-cols-2 lg:grid-cols-6"
+          >
+            {/* INTERFACES (wide) */}
+            <motion.div
+              variants={{
+                hidden: { opacity: 0, y: 24 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: SMOOTH_EASE } },
+              }}
+              className="md:col-span-2 lg:col-span-4"
+            >
+              <BentoTile className="h-full">
+                <h3 className="text-xl font-bold text-[var(--foreground)] md:text-2xl">Interfaces</h3>
+                <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--foreground)]/70 md:text-base">
+                  Responsive React and Next.js interfaces, styled with Tailwind and
+                  animated with Framer Motion so interactions respond to what
+                  people actually do.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2.5">
+                  <Chip Icon={FaReact} color="text-cyan-400">React</Chip>
+                  <Chip Icon={SiNextdotjs} color="text-[var(--foreground)]">Next.js</Chip>
+                  <Chip Icon={FaJs} color="text-yellow-400">JavaScript</Chip>
+                  <Chip Icon={SiTailwindcss} color="text-sky-400">Tailwind CSS</Chip>
+                  <Chip Icon={SiFramer} color="text-fuchsia-400">Framer Motion</Chip>
+                  <Chip Icon={FaHtml5} color="text-orange-500">HTML5</Chip>
+                  <Chip Icon={FaCss3Alt} color="text-blue-500">CSS3</Chip>
+                </div>
+              </BentoTile>
+            </motion.div>
+
+            {/* DATA (mini schema) */}
+            <motion.div
+              variants={{
+                hidden: { opacity: 0, y: 24 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: SMOOTH_EASE } },
+              }}
+              className="lg:col-span-2"
+            >
+              <BentoTile className="h-full">
+                <h3 className="text-xl font-bold text-[var(--foreground)] md:text-2xl">Data</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70 md:text-base">
+                  Relational schemas in PostgreSQL, designed around how the app
+                  reads and writes.
+                </p>
+                <div className="mt-5 flex flex-col items-stretch gap-2" aria-hidden>
+                  <TableCard
+                    name="users"
+                    rows={[
+                      ["id", "PK"],
+                      ["email", ""],
+                    ]}
+                  />
+                  <div className="flex items-center justify-center gap-2 text-xs text-[var(--foreground)]/50">
+                    <span className="h-3 w-px bg-accent/60" />
+                    one to many
+                    <span className="h-3 w-px bg-accent/60" />
+                  </div>
+                  <TableCard
+                    name="projects"
+                    rows={[
+                      ["id", "PK"],
+                      ["user_id", "FK"],
+                      ["title", ""],
+                    ]}
+                  />
+                </div>
+              </BentoTile>
+            </motion.div>
+
+            {/* APIs (code) */}
+            <motion.div
+              variants={{
+                hidden: { opacity: 0, y: 24 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: SMOOTH_EASE } },
+              }}
+              className="lg:col-span-3"
+            >
+              <BentoTile className="h-full">
+                <h3 className="text-xl font-bold text-[var(--foreground)] md:text-2xl">APIs</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70 md:text-base">
+                  Authenticated REST endpoints on Node.js and Express, backed by
+                  PostgreSQL.
+                </p>
+                <pre className="mt-5 overflow-x-auto rounded-xl border border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.05] p-4 text-[11px] leading-relaxed text-[var(--foreground)]/80 md:text-xs">
+                  <code>{BACKEND_SNIPPET}</code>
+                </pre>
+                <div className="mt-5 flex flex-wrap gap-2.5">
+                  <Chip Icon={FaNodeJs} color="text-green-500">Node.js</Chip>
+                  <Chip Icon={SiExpress} color="text-[var(--foreground)]">Express.js</Chip>
+                  <Chip Icon={FaServer} color="text-emerald-400">REST APIs</Chip>
+                  <Chip Icon={FaLock} color="text-amber-400">Authentication</Chip>
+                </div>
+              </BentoTile>
+            </motion.div>
+
+            {/* PERFORMANCE */}
+            <motion.div
+              variants={{
+                hidden: { opacity: 0, y: 24 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: SMOOTH_EASE } },
+              }}
+              className="lg:col-span-3"
+            >
+              <BentoTile className="h-full">
+                <h3 className="text-xl font-bold text-[var(--foreground)] md:text-2xl">Performance</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70 md:text-base">
+                  This page works the way I build: the 3D mascot loads in its own
+                  chunk after the page is interactive, looping animations pause
+                  when they scroll out of view, and reduced-motion settings are
+                  respected.
+                </p>
+                <div className="mt-6 grid grid-cols-3 gap-3 text-center">
+                  {["Lazy-loaded 3D", "Paused off-screen", "Reduced motion"].map((item) => (
+                    <div
+                      key={item}
+                      className="rounded-2xl border border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.04] px-2 py-3 text-[11px] text-[var(--foreground)]/80 md:text-xs"
+                    >
+                      {item}
+                    </div>
+                  ))}
+                </div>
+              </BentoTile>
+            </motion.div>
+
+            {/* WORKFLOW (tools) */}
+            <motion.div
+              variants={{
+                hidden: { opacity: 0, y: 24 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: SMOOTH_EASE } },
+              }}
+              className="md:col-span-2 lg:col-span-6"
+            >
+              <BentoTile>
+                <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <h3 className="text-xl font-bold text-[var(--foreground)] md:text-2xl">Workflow</h3>
+                    <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--foreground)]/70 md:text-base">
+                      Version control, API testing and deployment tools I use to
+                      ship.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {TOOLS.map((tool) => (
+                      <Chip key={tool.name} Icon={tool.Icon} color={tool.color}>
+                        {tool.name}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+              </BentoTile>
+            </motion.div>
+          </motion.div>
+        </section>
 
         {/* ========================================================
-            INFINITE STACK MARQUEE
+            EXPERIENCE SECTION (data in TIMELINE above)
         ======================================================== */}
-        <div className="relative z-10 mx-auto mt-16 w-full max-w-7xl overflow-hidden py-12 md:mt-24 md:py-24">
-          <div className="pointer-events-none absolute left-0 top-0 z-20 h-full w-20 bg-gradient-to-r from-[var(--background)] to-transparent md:w-40" />
-          <div className="pointer-events-none absolute right-0 top-0 z-20 h-full w-20 bg-gradient-to-l from-[var(--background)] to-transparent md:w-40" />
+        <ExperienceSection />
 
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="h-[250px] w-[700px] rounded-full bg-blue-500/10 blur-[120px] transform-gpu" />
-          </div>
+        {/* ========================================================
+            CONTACT SECTION (data in CONTACT above)
+        ======================================================== */}
+        <ContactSection />
 
-          <motion.div
-            className="flex w-max gap-8 sm:gap-16 md:gap-24 transform-gpu"
-            animate={{ x: ["0%", "-50%"] }}
-            transition={{ repeat: Infinity, duration: 25, ease: "linear" }}
-          >
-            {[...STACK_MARQUEE_ITEMS, ...STACK_MARQUEE_ITEMS].map((skill, i) => (
-              <motion.div
-                key={i}
-                whileHover={{ y: -10, scale: 1.05 }}
-                transition={SPRING_HOVER}
-                className="group relative flex h-28 w-28 flex-col items-center justify-center overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.03] backdrop-blur-3xl sm:h-36 sm:w-36 sm:rounded-[32px] transform-gpu"
-              >
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/10 via-transparent to-purple-500/10 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                <div className="relative z-10 text-4xl sm:text-6xl">{skill.icon}</div>
-                <p className="relative z-10 mt-2 text-xs tracking-wide text-[var(--foreground)]/70 transition-colors duration-300 group-hover:text-[var(--foreground)] sm:mt-4 sm:text-sm">
-                  {skill.name}
-                </p>
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
+        {/* small mascot that appears once the hero scrolls out of view */}
+        <DockedMascot />
       </section>
     </ClientWrapper>
   );

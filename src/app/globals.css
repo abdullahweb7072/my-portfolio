@@ -16,11 +16,15 @@
   /* 🧠 Typography */
   --font-sans: var(--font-inter), sans-serif;
   --font-heading: var(--font-space), sans-serif;
-  --font-mono: var(--font-mono), monospace;
+  /* NOTE: the old line `--font-mono: var(--font-mono), monospace;` referenced
+     itself, which is invalid. If layout.js loads a mono font with next/font,
+     give it a different variable name (e.g. --font-jetbrains) and use:
+     --font-mono: var(--font-jetbrains), monospace; */
 
   /* 🌫️ Shadows */
   --solid-shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.12);
-  --solid-shadow-glow: 0 0 25px rgba(37, 99, 235, 0.4);
+  /* glow now follows the accent colour */
+  --solid-shadow-glow: 0 0 25px color-mix(in srgb, var(--accent) 40%, transparent);
 
   /* ⚡ Animations */
   --animate-float: float 4s ease-in-out infinite;
@@ -91,6 +95,12 @@ body {
   padding: 0;
 }
 
+/* smooth anchor scrolling, with room for the fixed navbar */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}
+
 /* ===============================
    4. UTILITY ANIMATIONS
 ================================ */
@@ -111,8 +121,8 @@ body {
 
 /* ===============================
    5. ACCENT COLOUR (mascot antenna + site)
-   Set by AccentProvider. Registered as <color>
-   so the colour fades smoothly between themes.
+   AccentProvider writes --accent (and --accent-rgb) onto <html>.
+   --accent is registered as <color> so it fades between themes.
 ================================ */
 @property --accent {
   syntax: "<color>";
@@ -133,6 +143,10 @@ body {
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   transition: --accent 0.6s ease, --accent-2 0.6s ease;
 
+  /* Same colour as --accent, as "R G B". Used by Navbar and ProjectCard via
+     rgb(var(--accent-rgb) / 0.2). AccentProvider overwrites it on theme change. */
+  --accent-rgb: 43 140 255;
+
   /* accent as text: darker in light mode so Mint and Coral stay readable on white */
   --accent-text: color-mix(in srgb, var(--accent) 62%, #000);
   --accent-2-text: color-mix(in srgb, var(--accent-2) 62%, #000);
@@ -150,8 +164,30 @@ body {
   }
 }
 
-/* Lets you write bg-accent, text-accent, border-accent-2 ... in Tailwind */
+/* Tailwind utilities that follow the accent:
+     bg-accent  bg-accent/10  border-accent/30  from-accent  to-accent-2
+     text-accent        (bright, good on dark backgrounds)
+     text-accent-text   (auto-darkened in light mode, use for body-size text)  */
 @theme inline {
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
+  --color-accent-text: var(--accent-text);
+  --color-accent-2-text: var(--accent-2-text);
+  --color-accent-ink: var(--accent-ink);
+}
+
+/* ===============================
+   6. ACCESSIBILITY
+================================ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
