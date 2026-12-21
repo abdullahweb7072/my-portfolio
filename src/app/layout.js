@@ -4,6 +4,7 @@ import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import Navbar from "@/Components/Navbar";
 import ThemeProvider from "@/Components/ThemeProvider";
 import { AccentProvider } from "@/Components/AccentProvider";
+import MascotLayer from "@/Components/MascotLayer";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -75,6 +76,7 @@ export default function RootLayout({ children }) {
             </main>
 
             <Footer />
+            <MascotLayer />
           </AccentProvider>
         </ThemeProvider>
       </body>

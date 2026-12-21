@@ -10,8 +10,10 @@ const MouseTrackingMascot = dynamic(() => import("./MouseTrackingMascot"), { ssr
  * A small copy of the mascot pinned to the bottom-right corner.
  * - Not mounted at all until the hero first leaves the screen (no second WebGL
  *   context at page load).
- * - Only runs while the hero (#hero) is off-screen.
+ * - Only runs while the hero (#hero) is off-screen. On pages without a #hero
+ *   (about, projects, contact) it is docked from the start.
  * - Hidden below the md breakpoint.
+ * - While hidden behind the hero it is not keyboard-focusable.
  */
 export default function DockedMascot() {
   const [heroVisible, setHeroVisible] = useState(true);
@@ -24,10 +26,13 @@ export default function DockedMascot() {
       setEverDocked(true);
       return;
     }
-    const io = new IntersectionObserver(([e]) => {
-      setHeroVisible(e.isIntersecting);
-      if (!e.isIntersecting) setEverDocked(true);
-    }, { threshold: 0.15 });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        setHeroVisible(e.isIntersecting);
+        if (!e.isIntersecting) setEverDocked(true);
+      },
+      { threshold: 0.15 }
+    );
     io.observe(hero);
     return () => io.disconnect();
   }, []);
@@ -41,7 +46,13 @@ export default function DockedMascot() {
       }`}
       style={{ pointerEvents: heroVisible ? "none" : "auto" }}
     >
-      <MouseTrackingMascot active={!heroVisible} height="190px" className="w-full" bubble="side" />
+      <MouseTrackingMascot
+        active={!heroVisible}
+        focusable={!heroVisible}
+        height="190px"
+        className="w-full"
+        bubble="side"
+      />
     </div>
   );
 }

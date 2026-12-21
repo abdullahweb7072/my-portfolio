@@ -5,6 +5,8 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { useAccent } from "./AccentProvider";
+import { cue } from "@/lib/mascotCue";
+import { playSound, isSoundEnabled, toggleSound } from "@/lib/mascotSound";
 
 /* ------------------------------------------------------------------ */
 /*  Config                                                             */
@@ -19,15 +21,59 @@ const LINES = {
     "Try dragging me around.",
     "Poke my antenna.",
     "Double-click for a trick.",
+    "Ask me anything, tap the chat button!", // CHAT
   ],
+  dizzy: ["Whoa… everything's spinning!", "Too… fast…", "I see stars!"],
+  wake: ["Oh! I'm awake!", "Huh? I was just resting my eyes."],
+  pet: ["Purrrr… wait, wrong species.", "That's nice.", "Aww, thanks!"],
 };
+
+// moods that stay on until cleared (or until a `ms` is given)
+const STICKY_MOODS = new Set(["thinking", "sad"]);
+
+// sound that goes with each mood when it is set from outside
+const MOOD_SOUND = {
+  happy: "hi",
+  surprised: "boop",
+  sad: "sad",
+  thinking: "think",
+  dizzy: "dizzy",
+};
+
+const PET_AFTER = 2; // seconds of hovering before the mascot feels petted
 
 const TAU = Math.PI * 2;
 const WHITE = new THREE.Color("#ffffff");
 const SHADOW_INK = new THREE.Color("#0c183c");
+const CONFETTI = ["#ffd166", "#06d6a0", "#4cc9f0", "#ef476f", "#c77dff"].map(
+  (c) => new THREE.Color(c)
+);
 const { damp, lerp } = THREE.MathUtils;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+// the first mascot to come alive greets the visitor, once per page load
+let greeted = false;
+
+function greeting() {
+  const h = new Date().getHours();
+  const part =
+    h < 5
+      ? "Burning the midnight oil?"
+      : h < 12
+      ? "Good morning!"
+      : h < 18
+      ? "Good afternoon!"
+      : "Good evening!";
+  let returning = false;
+  try {
+    returning = !!localStorage.getItem("mascot:visited");
+    localStorage.setItem("mascot:visited", "1");
+  } catch {
+    // storage can be blocked; the greeting just stays generic
+  }
+  return returning ? `${part} Welcome back.` : `${part} Move around, click, or drag me.`;
+}
 
 function makeGlowTexture(inner = "rgba(255,255,255,1)", outer = "rgba(255,255,255,0)") {
   const c = document.createElement("canvas");
@@ -38,6 +84,20 @@ function makeGlowTexture(inner = "rgba(255,255,255,1)", outer = "rgba(255,255,25
   grad.addColorStop(1, outer);
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeLetterTexture(char) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#ffffff";
+  g.font = "bold 100px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(char, 64, 70);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -55,7 +115,7 @@ const zoneOf = (obj) => {
 /*  Sparkle particles                                                  */
 /* ------------------------------------------------------------------ */
 
-const MAX_PARTICLES = 48;
+const MAX_PARTICLES = 64;
 
 function Sparkles({ api, color, dark }) {
   const points = useRef();
@@ -81,14 +141,20 @@ function Sparkles({ api, color, dark }) {
 
   useEffect(() => {
     api.current = {
-      burst(origin, count = 14) {
+      // multi = confetti colours instead of the accent colour
+      burst(origin, count = 14, multi = false) {
         for (let n = 0; n < count; n++) {
           const i = d.next++ % MAX_PARTICLES;
           const a = Math.random() * TAU;
           const speed = 0.6 + Math.random() * 1.2;
           d.pos.set([origin.x, origin.y, origin.z + 0.2], i * 3);
           d.vel.set([Math.cos(a) * speed, 0.8 + Math.random() * 1.4, Math.sin(a) * speed * 0.5], i * 3);
-          const c = tint.current.clone().lerp(WHITE, darkRef.current ? Math.random() * 0.6 : 0);
+          let c;
+          if (multi) {
+            c = pick([...CONFETTI, tint.current]).clone();
+          } else {
+            c = tint.current.clone().lerp(WHITE, darkRef.current ? Math.random() * 0.6 : 0);
+          }
           d.base.set([c.r, c.g, c.b], i * 3);
           d.life[i] = 1;
         }
@@ -154,6 +220,7 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
   const chest = useRef();
   const thruster = useRef();
   const shadow = useRef();
+  const zzz = useRef([]);
   const eyes = useRef([null, null]); // each group: [ball, happyArc, halo]
 
   const latest = useRef({});
@@ -177,6 +244,7 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
 
   const glowTex = useMemo(() => makeGlowTexture(), []);
   const shadowTex = useMemo(() => makeGlowTexture(), []);
+  const zTex = useMemo(() => makeLetterTexture("z"), []);
 
   const accentMat = useMemo(
     () =>
@@ -212,11 +280,29 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
       }),
     [glowTex]
   );
+  const zzzMats = useMemo(
+    () =>
+      [0, 1, 2].map(
+        () =>
+          new THREE.SpriteMaterial({
+            map: zTex,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+          })
+      ),
+    [zTex]
+  );
 
   /* --- animation state --- */
   const s = useRef({
     mood: "idle",
     moodUntil: 0,
+    sleeping: false,
+    dizzy: 0,
+    prevSpin: 0,
+    nextBeat: 0,
+    antDroop: 0,
     jumpY: 0,
     jumpV: 0,
     squash: 0,
@@ -236,6 +322,8 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
     blinkT: -1,
     lastTap: 0,
     hover: false,
+    hoverT: 0,
+    petted: false,
     chestPulse: 0,
     nudge: 0,
     wander: { x: 0, y: 0, until: 0 },
@@ -247,7 +335,7 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
   }).current;
 
   /* --- interactions --- */
-  const burst = (point, n) => sparkles.current?.burst(point, n);
+  const burst = (point, n, multi) => sparkles.current?.burst(point, n, multi);
 
   const jump = (v = 4.2) => {
     s.jumpV = v;
@@ -268,6 +356,7 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
       s.moodUntil = now + 1.1;
       say("Wheee!");
       burst(point, 24);
+      playSound("celebrate");
       return;
     }
 
@@ -276,6 +365,7 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
       const name = onCycleTheme();
       say(`${name} mode on`);
       burst(point, 16);
+      playSound("chime");
     } else if (zone === "body") {
       s.mood = "surprised";
       s.moodUntil = now + 0.9;
@@ -283,16 +373,19 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
       s.squash = -0.12;
       say(pick(LINES.body));
       burst(point, 8);
+      playSound("boop");
     } else if (zone === "arm") {
       s.waveUntil = now + 1.6;
       say(pick(LINES.arm));
       burst(point, 10);
+      playSound("tap");
     } else {
       s.mood = "happy";
       s.moodUntil = now + 1.6;
       jump();
       say(pick(LINES.head));
       burst(point, 14);
+      playSound("hi");
     }
   };
 
@@ -319,32 +412,73 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
     window.addEventListener("pointercancel", onUp);
 
     const greet = setTimeout(() => {
-      if (!runningRef.current) return;
+      if (!runningRef.current || greeted) return;
+      greeted = true;
       s.waveUntil = performance.now() / 1000 + 2;
-      latest.current.say("Hi! Move around, click, or drag me.", 3600);
+      latest.current.say(greeting(), 3800);
+      playSound("hi");
     }, 700);
 
     // cues from the rest of the site (see mascotCue.js)
     const onCue = (e) => {
       if (!runningRef.current) return;
-      const type = e.detail && e.detail.type;
+      const detail = e.detail || {};
+      const type = detail.type;
       const n = performance.now() / 1000;
-      if (type === "wave") {
+
+      // an explicit sound on any cue wins over the default for that cue
+      let sound = detail.sound;
+
+      if (type === "sound") {
+        playSound(sound);
+        return;
+      } else if (type === "wave") {
         s.lastAction = n;
         s.waveUntil = n + 2;
+        sound = sound || "hi";
       } else if (type === "happy") {
         s.lastAction = n;
         s.mood = "happy";
         s.moodUntil = n + 1.6;
         jump();
         burst(new THREE.Vector3(0, 0.9, 0.6), 16);
+        sound = sound || "hi";
       } else if (type === "surprised") {
         s.lastAction = n;
         s.mood = "surprised";
         s.moodUntil = n + 1.2;
         s.chestPulse = 1;
         s.squash = -0.1;
+        sound = sound || "boop";
+      } else if (type === "celebrate") {
+        s.lastAction = n;
+        s.mood = "celebrate";
+        s.moodUntil = n + 2.6;
+        s.nextBeat = 0;
+        sound = sound || "celebrate";
+      } else if (type === "mood") {
+        const m = detail.mood;
+        if (m === "sleepy") {
+          // fall asleep right away; any movement wakes it again
+          s.lastAction = n - 41;
+          pointer.current.last = n - 41;
+          return;
+        }
+        s.lastAction = n;
+        s.mood = m;
+        s.moodUntil = detail.ms ? n + detail.ms / 1000 : STICKY_MOODS.has(m) ? Infinity : n + 1.6;
+        if (m === "surprised") {
+          s.chestPulse = 1;
+          s.squash = -0.1;
+        } else if (m === "happy") {
+          jump();
+        }
+        sound = sound || MOOD_SOUND[m];
+      } else if (type === "mood-clear") {
+        s.moodUntil = 0;
       }
+
+      if (sound) playSound(sound);
     };
     window.addEventListener("mascot:cue", onCue);
 
@@ -368,7 +502,8 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
     const mode = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
     thrusterMat.blending = mode;
     shadow.current.material.blending = mode;
-  }, [dark, thrusterMat]);
+    zzzMats.forEach((m) => m.color.set(dark ? "#ffffff" : "#0c183c"));
+  }, [dark, thrusterMat, zzzMats]);
 
   /* --- frame loop --- */
   useFrame((state, rawDt) => {
@@ -385,10 +520,72 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
     haloMat.color.copy(accent);
     thrusterMat.color.copy(accent);
 
+    // falls asleep after ~40s without any pointer movement or interaction
+    const idle = Math.min(now - s.lastAction, now - p.last);
+    const wantsSleep = idle > 40 && !s.dragging && now >= s.moodUntil;
+    if (wantsSleep !== s.sleeping) {
+      if (!wantsSleep) {
+        s.mood = "surprised";
+        s.moodUntil = now + 0.8;
+        s.chestPulse = 1;
+        s.squash = -0.08;
+        latest.current.say(pick(LINES.wake), 2200);
+        playSound("wake");
+      }
+      s.sleeping = wantsSleep;
+    }
+
+    // petting: hover on the mascot for a while without clicking or dragging
+    if (s.hover && !s.dragging) {
+      s.hoverT += dt;
+      if (s.hoverT > PET_AFTER && !s.petted) {
+        s.petted = true;
+        s.lastAction = now;
+        s.mood = "happy";
+        s.moodUntil = now + 1.4;
+        s.chestPulse = 0.6;
+        latest.current.say(pick(LINES.pet), 2400);
+        burst(new THREE.Vector3(0, 0.9, 0.6), 8);
+        playSound("pet");
+      }
+    } else {
+      s.hoverT = 0;
+      s.petted = false;
+    }
+
+    // dizzy meter: how fast the body has been spinning
+    const omega = Math.abs(s.spin - s.prevSpin) / Math.max(dt, 0.001);
+    s.prevSpin = s.spin;
+    s.dizzy = omega > 9 ? s.dizzy + dt : Math.max(0, s.dizzy - dt * 0.8);
+    if (s.dizzy > 1 && !(s.mood === "dizzy" && now < s.moodUntil)) {
+      s.dizzy = 0;
+      s.mood = "dizzy";
+      s.moodUntil = now + 2.4;
+      latest.current.say(pick(LINES.dizzy), 2400);
+      playSound("dizzy");
+    }
+
     // mood
     const mood = now < s.moodUntil ? s.mood : "idle";
-    const happy = mood === "happy";
+    const celebrating = mood === "celebrate";
+    const happy = mood === "happy" || celebrating;
     const surprised = mood === "surprised";
+    const thinking = mood === "thinking";
+    const sad = mood === "sad";
+    const dizzy = mood === "dizzy";
+    const asleep = s.sleeping && mood === "idle";
+    const wob = reduce ? 0 : 1;
+
+    // celebration: a hop and a confetti pop every beat
+    if (celebrating && now > s.nextBeat) {
+      s.nextBeat = now + 0.55;
+      if (!reduce) jump(3.6);
+      burst(
+        new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 0.8, 0.4),
+        12,
+        true
+      );
+    }
 
     // gaze (wanders when the pointer has been idle)
     let gx = p.x;
@@ -402,12 +599,21 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
       gx = s.wander.x;
       gy = s.wander.y;
     }
+    if (thinking) {
+      gx = -0.6;
+      gy = 0.7;
+    }
+    if (asleep) {
+      gx = 0;
+      gy = -0.3;
+    }
 
     // idle hint
-    if (now - s.lastAction > 16 && now - s.lastHint > 30) {
+    if (!asleep && now - s.lastAction > 16 && now - s.lastHint > 30) {
       s.lastHint = now;
       s.waveUntil = now + 1.6;
       latest.current.say(pick(LINES.hints));
+      playSound("tap");
     }
 
     // jump physics
@@ -425,11 +631,17 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
     s.squashV += (-s.squash * 120 - s.squashV * 9) * dt;
     s.squash += s.squashV * dt;
 
-    // root: float, jump, squash, flip
-    const floatY = reduce ? 0 : Math.sin(t * 1.4) * 0.06;
+    // root: float, jump, squash, flip, dizzy sway
+    const floatY = reduce ? 0 : Math.sin(t * (asleep ? 0.7 : 1.4)) * (asleep ? 0.04 : 0.06);
     const height = floatY + s.jumpY;
     root.current.position.y = height;
     root.current.scale.set(1 - s.squash * 0.5, 1 + s.squash, 1 - s.squash * 0.5);
+    root.current.rotation.z = damp(
+      root.current.rotation.z,
+      dizzy ? Math.sin(t * 7) * 0.1 * wob : 0,
+      8,
+      dt
+    );
     if (s.flipT >= 0) {
       s.flipT += dt / 0.75;
       root.current.rotation.x = -easeInOut(Math.min(s.flipT, 1)) * TAU;
@@ -452,10 +664,24 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
 
     // head
     s.hy = damp(s.hy, gx * 0.5, 8, dt);
-    s.hx = damp(s.hx, -gy * 0.28 + (surprised ? -0.12 : 0), 8, dt);
-    s.hz = damp(s.hz, (s.hover ? 0.08 : 0) - gx * 0.04, 6, dt);
+    s.hx = damp(
+      s.hx,
+      -gy * 0.28 + (surprised ? -0.12 : 0) + (asleep ? 0.38 : 0) + (sad ? 0.28 : 0),
+      8,
+      dt
+    );
+    s.hz = damp(
+      s.hz,
+      (s.hover ? 0.08 : 0) -
+        gx * 0.04 +
+        (thinking ? 0.12 : 0) +
+        (sad ? -0.07 : 0) +
+        (dizzy ? Math.sin(t * 9) * 0.2 * wob : 0),
+      6,
+      dt
+    );
     head.current.rotation.set(
-      s.hx + (happy ? Math.sin(t * 16) * 0.06 : 0),
+      s.hx + (happy && !reduce ? Math.sin(t * 16) * 0.06 : 0),
       s.hy,
       s.hz + Math.sin(t * 0.9) * 0.012
     );
@@ -471,37 +697,76 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
         s.blinkAt = t + (Math.random() < 0.2 ? 0.18 : 2 + Math.random() * 3.5);
       }
     }
+    if (asleep) blink = 0.08;
 
     // eyes
-    const open = surprised ? 1.28 : s.hover ? 1.08 : 1;
+    const open = surprised ? 1.28 : sad ? 0.85 : s.hover ? 1.08 : 1;
     eyes.current.forEach((g, i) => {
       if (!g) return;
       const [ball, arc, halo] = g.children;
       const side = i === 0 ? -1 : 1;
       g.position.x = damp(g.position.x, side * 0.27 + gx * 0.055, 14, dt);
-      g.position.y = damp(g.position.y, 0.08 + gy * 0.04, 14, dt);
-      ball.visible = halo.visible = !happy;
-      arc.visible = happy;
+      g.position.y = damp(
+        g.position.y,
+        0.08 + gy * 0.04 - (sad || asleep ? 0.03 : 0),
+        14,
+        dt
+      );
+      ball.visible = halo.visible = !(happy || dizzy);
+      arc.visible = happy || dizzy;
+      // dizzy: the arc spins, which reads as swirly eyes
+      arc.rotation.z = dizzy && !reduce ? t * 14 * (i === 0 ? 1 : -1) : 0;
       ball.scale.set(0.085 * open, 0.12 * open * blink, 0.02);
       halo.scale.set(0.42 * open, 0.5 * open * blink, 1);
     });
 
-    // mouth
-    const mx = happy ? 1.6 : surprised ? 0.55 : 1;
-    const my = happy ? 1.7 : surprised ? 2.1 : 1;
+    // mouth (flips into a frown when sad)
+    let mx = 1;
+    let my = 1;
+    if (happy) {
+      mx = 1.6;
+      my = 1.7;
+    } else if (surprised) {
+      mx = 0.55;
+      my = 2.1;
+    } else if (dizzy) {
+      mx = 1.3;
+      my = 0.7;
+    } else if (thinking || asleep) {
+      mx = 0.6;
+      my = 0.6;
+    } else if (sad) {
+      mx = 1.1;
+      my = 1.2;
+    }
+    // talking: the mouth flaps while a chat reply is streaming
+    if (typeof window !== "undefined" && window.__mascotTalking && !reduce) {
+      mx = 1.25;
+      my = 0.5 + Math.abs(Math.sin(t * 13)) * 1.5;
+    }
     mouth.current.scale.x = damp(mouth.current.scale.x, mx, 12, dt);
     mouth.current.scale.y = damp(mouth.current.scale.y, my, 12, dt);
+    mouth.current.rotation.z = damp(mouth.current.rotation.z, sad ? 0 : Math.PI, 10, dt);
 
     // arms
     const waving = now < s.waveUntil;
     let rT = 0.1 + Math.sin(t * 1.2) * 0.02;
     let lT = -rT;
     if (happy) {
-      rT = 1.5 + Math.sin(t * 16) * 0.3;
+      rT = 1.5 + Math.sin(t * 16) * 0.3 * wob;
       lT = -rT;
     } else if (surprised) {
       rT = 0.75;
       lT = -0.75;
+    } else if (dizzy) {
+      rT = 0.9 + Math.sin(t * 8) * 0.4 * wob;
+      lT = -(0.9 + Math.sin(t * 8 + 1) * 0.4 * wob);
+    } else if (thinking) {
+      rT = 2.0;
+      lT = -0.1;
+    } else if (sad || asleep) {
+      rT = 0;
+      lT = 0;
     } else if (waving) {
       rT = 2.55 + Math.sin(t * 13) * 0.28;
     } else if (s.hover) {
@@ -510,15 +775,36 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
     rightArm.current.rotation.z = damp(rightArm.current.rotation.z, rT, 9, dt);
     leftArm.current.rotation.z = damp(leftArm.current.rotation.z, lT, 9, dt);
 
-    // antenna
+    // antenna (droops when sad or asleep, blinks faster while thinking)
     s.nudge = damp(s.nudge, 0, 2.5, dt);
-    antenna.current.rotation.z = Math.sin(t * 2) * 0.05 + Math.sin(t * 22) * 0.25 * s.nudge;
-    antenna.current.children[1].scale.setScalar(1 + Math.sin(t * 3) * 0.08 + s.nudge * 0.5);
+    s.antDroop = damp(s.antDroop, asleep || sad ? 0.45 : 0, 4, dt);
+    antenna.current.rotation.z =
+      Math.sin(t * 2) * 0.05 + Math.sin(t * 22) * 0.25 * s.nudge + s.antDroop;
+    antenna.current.children[1].scale.setScalar(
+      1 + Math.sin(t * (thinking ? 9 : 3)) * 0.08 + s.nudge * 0.5
+    );
 
     // chest light + global glow
     s.chestPulse = damp(s.chestPulse, 0, 3, dt);
-    chest.current.scale.setScalar(1 + Math.sin(t * 2.4) * 0.12 + s.chestPulse * 0.6);
+    chest.current.scale.setScalar(
+      1 + Math.sin(t * (thinking ? 7 : asleep ? 1 : 2.4)) * 0.12 + s.chestPulse * 0.6
+    );
     accentMat.emissiveIntensity = 0.5 + s.chestPulse * 0.8 + Math.sin(t * 2.4) * 0.05;
+
+    // sleepy "z"s drift up from the head
+    zzz.current.forEach((sp, i) => {
+      if (!sp) return;
+      const m = zzzMats[i];
+      if (!asleep) {
+        m.opacity = damp(m.opacity, 0, 8, dt);
+        return;
+      }
+      const k = (t * 0.45 + i / 3) % 1;
+      sp.position.set(0.85 + k * 0.4, 1.2 + k * 0.85, 0.3);
+      const sc = 0.16 + k * 0.14;
+      sp.scale.set(sc, sc, 1);
+      m.opacity = Math.sin(k * Math.PI) * 0.85;
+    });
 
     // thruster + shadow
     thrusterMat.opacity =
@@ -680,7 +966,7 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
               </group>
             ))}
 
-            {/* mouth: arc is rotated so it curves into a smile */}
+            {/* mouth: arc is rotated so it curves into a smile (flips to a frown when sad) */}
             <mesh ref={mouth} position={[0, -0.2, 0.875]} rotation={[0, 0, Math.PI]}>
               <torusGeometry args={[0.07, 0.016, 12, 32, Math.PI]} />
               <primitive object={eyeMat} attach="material" />
@@ -699,6 +985,18 @@ function Robot({ pointer, sparkles, theme, say, onCycleTheme, running, dark }) {
             </group>
           </group>
         </group>
+
+        {/* sleepy "z"s */}
+        {zzzMats.map((m, i) => (
+          <sprite
+            key={i}
+            ref={(el) => (zzz.current[i] = el)}
+            position={[0.85, 1.2, 0.3]}
+            scale={[0.16, 0.16, 1]}
+          >
+            <primitive object={m} attach="material" />
+          </sprite>
+        ))}
 
         {/* hover glow under the body */}
         <sprite ref={thruster} position={[0, -1.68, 0]} scale={[1.1, 0.5, 1]}>
@@ -787,31 +1085,62 @@ function useIsDark() {
   return dark;
 }
 
+/** Tracks the sound on/off setting (starts false so server and client markup match). */
+function useSoundOn() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const read = () => setOn(isSoundEnabled());
+    read();
+    window.addEventListener("mascot:sound", read);
+    return () => window.removeEventListener("mascot:sound", read);
+  }, []);
+  return on;
+}
+
 export default function MouseTrackingMascot({
   active = true, // set false to pause (e.g. when hidden)
+  focusable = true, // false while the mascot is visually hidden
   height = "550px",
   className = "w-full",
   bubble = "top", // "top" | "side"
 }) {
   const { theme, cycleTheme } = useAccent();
   const dark = useIsDark();
+  const soundOn = useSoundOn();
   const wrap = useRef(null);
   const pointer = useRef({ x: 0, y: 0, last: 0, lock: false });
   const sparkles = useRef(null);
   const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
   const [message, setMessage] = useState("");
   const [visible, setVisible] = useState(false);
   const timer = useRef();
 
-  const running = active && inView;
+  const running = active && inView && tabVisible;
   const runningRef = useRef(running);
   runningRef.current = running;
 
+  // lighter rendering on touch devices
+  const dpr = useMemo(
+    () => [
+      1,
+      typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? 1.5 : 2,
+    ],
+    []
+  );
+
   const say = useCallback((text, ms = 2600) => {
+    // the chat panel owns the conversation while it is open
+    if (typeof window !== "undefined" && window.__mascotChatOpen) return;
     setMessage(text);
     setVisible(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setVisible(false), ms);
+  }, []);
+
+  // CHAT: ask the chat panel to open (MascotChat listens for this event)
+  const openChat = useCallback(() => {
+    window.dispatchEvent(new CustomEvent("mascot:open-chat"));
   }, []);
 
   // pause rendering while off-screen
@@ -819,6 +1148,14 @@ export default function MouseTrackingMascot({
     const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting));
     io.observe(wrap.current);
     return () => io.disconnect();
+  }, []);
+
+  // pause rendering while the browser tab is hidden
+  useEffect(() => {
+    const read = () => setTabVisible(document.visibilityState === "visible");
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
   }, []);
 
   useEffect(() => {
@@ -867,6 +1204,7 @@ export default function MouseTrackingMascot({
       } else if (d.type === "look-clear") {
         pointer.current.lock = false;
       }
+      // any cue that carries text shows it in the speech bubble
       if (d.text) say(d.text, d.ms);
     };
 
@@ -881,6 +1219,42 @@ export default function MouseTrackingMascot({
     };
   }, [say]);
 
+  // CHAT: react to the chat panel (thinking -> talking -> idle) and stay awake while chatting
+  useEffect(() => {
+    const awake = () => {
+      pointer.current.last = performance.now() / 1000;
+    };
+    const onChatState = (e) => {
+      awake();
+      const state = e.detail;
+      if (state === "thinking") {
+        window.__mascotTalking = false;
+        cue({ type: "mood", mood: "thinking" });
+      } else if (state === "talking") {
+        window.__mascotTalking = true;
+        cue({ type: "mood-clear" });
+      } else {
+        window.__mascotTalking = false;
+        cue({ type: "mood-clear" });
+      }
+    };
+    window.addEventListener("mascot:chat-state", onChatState);
+    window.addEventListener("mascot:open-chat", awake);
+    return () => {
+      window.removeEventListener("mascot:chat-state", onChatState);
+      window.removeEventListener("mascot:open-chat", awake);
+      window.__mascotTalking = false;
+    };
+  }, []);
+
+  // keyboard: Enter or Space acts like a click on the head
+  const onKeyDown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      cue({ type: "happy", text: pick(LINES.head) });
+    }
+  };
+
   const bubbleClass =
     bubble === "side"
       ? `right-[88%] top-10 w-max max-w-[220px] ${
@@ -890,26 +1264,104 @@ export default function MouseTrackingMascot({
           visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`;
 
+  const roundBtn = `absolute bottom-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-slate-300/60 bg-white/80 text-slate-700 shadow backdrop-blur transition hover:scale-110 focus-visible:ring-2 focus-visible:ring-accent/60 dark:border-white/10 dark:bg-slate-800/80 dark:text-slate-100 ${
+    running ? "opacity-100" : "pointer-events-none opacity-0"
+  }`;
+
   return (
-    <div ref={wrap} className={`relative ${className}`} style={{ touchAction: "pan-y", height }}>
-      <Canvas
-        role="img"
-        aria-label="Friendly robot mascot that follows your cursor. Click, drag or double-click it to interact."
-        frameloop={running ? "always" : "never"}
-        camera={{ position: [0, 0.1, 6.8], fov: 38 }}
-        dpr={[1, 2]}
-        gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
+    <div
+      ref={wrap}
+      aria-hidden={focusable ? undefined : true}
+      className={`relative rounded-3xl ${className}`}
+      style={{ height }}
+    >
+      {/* the mascot itself is the keyboard target; the buttons sit beside it, not inside it */}
+      <div
+        role="button"
+        tabIndex={focusable ? 0 : -1}
+        aria-label="Friendly robot mascot that follows your cursor. Press Enter to say hi, or click, drag or double-click it."
+        onKeyDown={onKeyDown}
+        className="absolute inset-0 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        style={{ touchAction: "pan-y" }}
       >
-        <Scene
-          pointer={pointer}
-          sparkles={sparkles}
-          theme={theme}
-          say={say}
-          onCycleTheme={cycleTheme}
-          running={running}
-          dark={dark}
-        />
-      </Canvas>
+        <Canvas
+          aria-hidden
+          frameloop={running ? "always" : "never"}
+          camera={{ position: [0, 0.1, 6.8], fov: 38 }}
+          dpr={dpr}
+          gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
+        >
+          <Scene
+            pointer={pointer}
+            sparkles={sparkles}
+            theme={theme}
+            say={say}
+            onCycleTheme={cycleTheme}
+            running={running}
+            dark={dark}
+          />
+        </Canvas>
+      </div>
+
+      {/* sound toggle: off by default, remembered between visits */}
+      <button
+        type="button"
+        onClick={toggleSound}
+        tabIndex={focusable ? 0 : -1}
+        aria-pressed={soundOn}
+        aria-label={soundOn ? "Turn mascot sounds off" : "Turn mascot sounds on"}
+        title={soundOn ? "Sound on" : "Sound off"}
+        className={`${roundBtn} left-1`}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M11 5 6 9H2v6h4l5 4V5z" />
+          {soundOn ? (
+            <>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M19 5a10 10 0 0 1 0 14" />
+            </>
+          ) : (
+            <>
+              <line x1="22" y1="9" x2="16" y2="15" />
+              <line x1="16" y1="9" x2="22" y2="15" />
+            </>
+          )}
+        </svg>
+      </button>
+
+      {/* CHAT: opens the chat panel */}
+      <button
+        type="button"
+        onClick={openChat}
+        tabIndex={focusable ? 0 : -1}
+        aria-label="Chat with the robot"
+        title="Ask the robot"
+        className={`${roundBtn} left-10`}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+      </button>
 
       <div
         aria-live="polite"

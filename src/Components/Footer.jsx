@@ -1,118 +1,213 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { usePathname } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import { FaFacebookF, FaGithub, FaEnvelope } from "react-icons/fa";
-export default function Footer() {
+
+// ============================================================
+// CONTENT (edit this block, the footer renders from it)
+// ============================================================
+
+const SMOOTH_EASE = [0.16, 1, 0.3, 1];
+
+const BRAND = {
+  name: "Abdullah",
+  tagline:
+    "PERN stack developer building modern, scalable and animated full-stack web applications.",
+  availability: "Available for freelance and collaboration",
+};
+
+const NAV_LINKS = [
+  { name: "Home", href: "/" },
+  { name: "About", href: "/about" },
+  { name: "Projects", href: "/projects" },
+  { name: "Academic", href: "/academic" },
+  { name: "Contact", href: "/contact" },
+];
+
+const EMAIL = "abdullah.web7072@gmail.com";
+const CV_URL = "/Abdullah_Babar_CV.pdf";
+
+const SOCIALS = [
+  {
+    label: "GitHub",
+    href: "https://github.com/abdullahweb7072",
+    Icon: FaGithub,
+    external: true,
+  },
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/share/1FfJoauR3P/?mibextid=wwXIfr",
+    Icon: FaFacebookF,
+    external: true,
+  },
+  {
+    label: "Contact form",
+    href: "/contact",
+    Icon: FaEnvelope,
+    external: false,
+  },
+];
+
+// ============================================================
+// COMPONENT
+// ============================================================
+
+function LiveDot() {
   return (
-    <footer className="bg-gray-900 text-gray-300 mt-24 relative overflow-hidden">
+    <span className="relative flex h-2 w-2" aria-hidden>
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60 motion-reduce:animate-none" />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+    </span>
+  );
+}
 
-      {/* glow background */}
-      <div className="absolute top-0 left-0 w-96 h-96 bg-blue-500/10 blur-3xl rounded-full" />
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-purple-500/10 blur-3xl rounded-full" />
+export default function Footer() {
+  const pathname = usePathname();
+  const reduce = useReducedMotion();
 
-      <div className="max-w-6xl mx-auto px-6 py-16 grid md:grid-cols-3 gap-12 relative z-10">
+  const isActive = (href) =>
+    href === "/" ? pathname === "/" : pathname?.startsWith(href);
 
-        {/* About */}
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="space-y-4"
-        >
-          <h2 className="text-2xl font-bold text-white">
-            Abdullah<span className="text-blue-500">.</span>
-          </h2>
+  const backToTop = () =>
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
 
-          <p className="text-sm leading-6 text-gray-400">
-            A passionate Next.js developer building modern, responsive and
-            interactive web experiences with smooth UI and animations.
-          </p>
-        </motion.div>
+  return (
+    <footer className="relative mt-12 overflow-hidden border-t border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.02] text-[var(--foreground)]">
+      {/* soft accent glow (skipped on phones) */}
+      <div className="pointer-events-none absolute -left-24 top-0 hidden h-72 w-72 rounded-full bg-accent/10 blur-3xl sm:block transform-gpu" />
+      <div className="pointer-events-none absolute -right-24 bottom-0 hidden h-72 w-72 rounded-full bg-accent-2/10 blur-3xl sm:block transform-gpu" />
 
-        {/* Quick Links */}
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="space-y-4"
-        >
-          <h3 className="text-lg font-semibold text-white">Quick Links</h3>
+      <motion.div
+        initial={{ opacity: 0, y: reduce ? 0 : 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-40px" }}
+        transition={{ duration: reduce ? 0 : 0.8, ease: SMOOTH_EASE }}
+        className="relative z-10 mx-auto max-w-6xl px-6 pb-8 pt-16 sm:px-8"
+      >
+        <div className="grid gap-12 md:grid-cols-[1.5fr_1fr_1fr] md:gap-10">
+          {/* BRAND */}
+          <div>
+            <Link
+              href="/"
+              className="inline-block text-2xl font-extrabold tracking-tight text-[var(--foreground)]"
+              aria-label="Abdullah, home"
+            >
+              {BRAND.name}
+              <span className="text-accent-text">.</span>
+            </Link>
 
-          <ul className="space-y-3">
-            {[
-              { name: "Home", href: "/" },
-              { name: "About", href: "/about" },
-              
-              { name: "Projects", href: "/projects" },
-              { name: "Academic", href: "/academic" },
-              { name: "Contact", href: "/contact" },
-            ].map((item, i) => (
-              <li key={i}>
-                <Link
-                  href={item.href}
-                  className="relative text-gray-400 hover:text-white transition group"
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--foreground)]/65">
+              {BRAND.tagline}
+            </p>
+
+            {BRAND.availability && (
+              <div className="mt-6 inline-flex items-center gap-2.5 rounded-full border border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.04] px-4 py-2 text-sm text-[var(--foreground)]/75">
+                <LiveDot />
+                {BRAND.availability}
+              </div>
+            )}
+          </div>
+
+          {/* NAVIGATE */}
+          <nav aria-label="Footer">
+            <h3 className="text-sm font-semibold text-[var(--foreground)]">
+              Navigate
+            </h3>
+            <ul className="mt-5 space-y-3">
+              {NAV_LINKS.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`group relative inline-block text-sm transition-colors duration-300 ${
+                        active
+                          ? "text-accent-text"
+                          : "text-[var(--foreground)]/65 hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      {item.name}
+                      <span
+                        className={`absolute -bottom-1 left-0 h-px bg-accent transition-all duration-300 ${
+                          active ? "w-full" : "w-0 group-hover:w-full"
+                        }`}
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {/* CONNECT */}
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--foreground)]">
+              Connect
+            </h3>
+
+            <div className="mt-5 flex gap-3">
+              {SOCIALS.map(({ label, href, Icon, external }) => {
+                const className =
+                  "flex h-11 w-11 items-center justify-center rounded-full border border-[var(--foreground)]/15 text-[var(--foreground)]/70 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent hover:bg-accent hover:text-white";
+                return external ? (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    className={className}
+                  >
+                    <Icon />
+                  </a>
+                ) : (
+                  <Link key={label} href={href} aria-label={label} className={className}>
+                    <Icon />
+                  </Link>
+                );
+              })}
+            </div>
+
+            <ul className="mt-6 space-y-3 text-sm">
+              <li>
+                <a
+                  href={`mailto:${EMAIL}`}
+                  className="break-all text-[var(--foreground)]/65 transition-colors duration-300 hover:text-accent-text"
                 >
-                  {item.name}
-
-                  {/* underline animation */}
-                  <span className="absolute left-0 -bottom-1 w-0 h-[2px] bg-blue-500 transition-all duration-300 group-hover:w-full"></span>
-                </Link>
+                  {EMAIL}
+                </a>
               </li>
-            ))}
-          </ul>
-        </motion.div>
+              <li>
+                <a
+                  href={CV_URL}
+                  download
+                  className="text-[var(--foreground)]/65 transition-colors duration-300 hover:text-accent-text"
+                >
+                  Download CV →
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
 
-        {/* Social */}
-{/* Social */}
-<motion.div
-  initial={{ opacity: 0, y: 40 }}
-  whileInView={{ opacity: 1, y: 0 }}
-  transition={{ duration: 1 }}
-  className="space-y-4"
->
-  <h3 className="text-lg font-semibold text-white">Connect</h3>
-
-  <div className="flex gap-4">
-
-    {/* Facebook */}
-    <a
-      href="https://www.facebook.com/share/1FfJoauR3P/?mibextid=wwXIfr"
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group p-3 rounded-full border border-gray-700 hover:border-blue-500 hover:bg-blue-600 transition-all duration-300 hover:scale-110"
-    >
-      <FaFacebookF className="text-gray-300 group-hover:text-white transition" />
-    </a>
-
-    {/* GitHub */}
-    <a
-      href="https://github.com/abdullahweb7072"
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group p-3 rounded-full border border-gray-700 hover:border-white hover:bg-white transition-all duration-300 hover:scale-110"
-      aria-label="GitHub"
-    >
-      <FaGithub className="text-gray-300 group-hover:text-black transition" />
-    </a>
-
-    {/* Email / Contact */}
-    <Link
-      href="/contact"
-      className="group p-3 rounded-full border border-gray-700 hover:border-green-500 hover:bg-green-500 transition-all duration-300 hover:scale-110"
-      aria-label="Contact"
-    >
-      <FaEnvelope className="text-gray-300 group-hover:text-white transition" />
-    </Link>
-
-  </div>
-</motion.div>
-      </div>
-
-      {/* Bottom bar */}
-      <div className="border-t border-gray-800 text-center py-5 text-sm text-gray-500">
-        © {new Date().getFullYear()} Abdullah. Built with Next.js & Passion.
-      </div>
+        {/* BOTTOM BAR */}
+        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-[var(--foreground)]/10 pt-6 text-sm text-[var(--foreground)]/50 sm:flex-row">
+          <p>© {new Date().getFullYear()} Abdullah Babar. All rights reserved.</p>
+          <p className="text-center">
+            Built with Next.js, Tailwind CSS and Framer Motion
+          </p>
+          <button
+            type="button"
+            onClick={backToTop}
+            className="inline-flex items-center gap-2 transition-colors duration-300 hover:text-accent-text"
+          >
+            Back to top <span aria-hidden>↑</span>
+          </button>
+        </div>
+      </motion.div>
     </footer>
   );
 }
