@@ -2,8 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useSpring,
+} from "framer-motion";
 import ThemeToggle from "./ThemeToggle";
 import { cue } from "@/lib/mascotCue";
 
@@ -11,53 +16,140 @@ const ACCENT = "var(--accent, #2563eb)";
 const ACCENT_RGB = "var(--accent-rgb, 37 99 235)";
 
 const navLinks = [
-  { name: "Home", href: "/", say: "Welcome back!" },
-  { name: "About", href: "/about", say: "Curious about Abdullah?" },
-  { name: "Projects", href: "/projects", say: "The fun part." },
-  { name: "Academic", href: "/academic", say: "He studies too." },
+  { name: "Home", id: "hero", say: "Welcome back!" },
+  { name: "About", id: "about", say: "Curious about Abdullah?" },
+  { name: "Projects", id: "projects", say: "The fun part." },
+  { name: "Skills", id: "skills", say: "Check out his skills!" },
+  {
+    name: "Experience",
+    id: "experience",
+    say: "See his experience!",
+  },
+  {
+    name: "Academic",
+    id: "academic",
+    href: "/academic",
+    say: "He studies too.",
+  },
 ];
-
-const isActiveLink = (pathname, href) => {
-  const clean = (s) => (s || "/").replace(/\/$/, "") || "/";
-  return clean(pathname) === clean(href);
-};
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState("hero");
+
   const pathname = usePathname();
+  const router = useRouter();
 
-  // scroll progress bar
+  // Scroll progress bar
   const { scrollYProgress } = useScroll();
-  const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.4 });
 
-  // compact + stronger background after scrolling
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const progress = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 28,
+    mass: 0.4,
+  });
 
-  // close the mobile menu on route change
-  useEffect(() => {
+  // Track the currently visible section
+ useEffect(() => {
+  const sectionIds = [
+    "hero",
+    "about",
+    "projects",
+    "skills",
+    "experience",
+  ];
+
+  let ticking = false;
+
+  const updateActiveSection = () => {
+    const activationPoint = window.innerHeight * 0.35;
+    let currentSection = "hero";
+
+    for (const id of sectionIds) {
+      const section = document.getElementById(id);
+
+      if (!section) continue;
+
+      const rect = section.getBoundingClientRect();
+
+      if (rect.top <= activationPoint) {
+        currentSection = id;
+      }
+    }
+
+    setActiveSection(currentSection);
+    ticking = false;
+  };
+
+  const handleScroll = () => {
+    if (!ticking) {
+      window.requestAnimationFrame(updateActiveSection);
+      ticking = true;
+    }
+  };
+
+  updateActiveSection();
+
+  window.addEventListener("scroll", handleScroll, { passive: true });
+  window.addEventListener("resize", updateActiveSection);
+
+  return () => {
+    window.removeEventListener("scroll", handleScroll);
+    window.removeEventListener("resize", updateActiveSection);
+  };
+}, []);
+
+  // Smooth scrolling
+  const scrollToSection = (id) => {
     setIsOpen(false);
-  }, [pathname]);
 
-  // lock page scroll + close on Escape while the mobile menu is open
+    // Return to homepage if currently on another page
+    if (pathname !== "/") {
+      router.push(`/#${id}`);
+      return;
+    }
+
+    const section = document.getElementById(id);
+
+    if (!section) return;
+
+    const navbarHeight = 80;
+
+    const position =
+      section.getBoundingClientRect().top +
+      window.scrollY -
+      navbarHeight;
+
+    window.scrollTo({
+      top: id === "hero" ? 0 : position,
+      behavior: "smooth",
+    });
+
+    setActiveSection(id);
+  };
+
+  // Lock page scroll and close on Escape
   useEffect(() => {
     if (!isOpen) return;
+
     const prev = document.body.style.overflow;
+
     document.body.style.overflow = "hidden";
-    const onKey = (e) => e.key === "Escape" && setIsOpen(false);
+
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
     window.addEventListener("keydown", onKey);
+
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
     };
   }, [isOpen]);
-
-  const contactActive = isActiveLink(pathname, "/contact");
 
   return (
     <nav
@@ -83,8 +175,9 @@ export default function Navbar() {
         `}
       >
         {/* LOGO */}
-        <Link
-          href="/"
+        <button
+          type="button"
+          onClick={() => scrollToSection("hero")}
           className="
             text-2xl font-black tracking-tight
             text-black dark:text-white
@@ -94,33 +187,33 @@ export default function Navbar() {
         >
           Abdullah
           <span style={{ color: ACCENT }}>.</span>
-        </Link>
+        </button>
 
         {/* DESKTOP NAV */}
         <div className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => {
-            const active = isActiveLink(pathname, link.href);
+            const active = activeSection === link.id;
 
-            return (
-              <Link
-                key={link.name}
-                href={link.href}
-                aria-current={active ? "page" : undefined}
-                onMouseEnter={() => cue({ type: "wave", text: link.say })}
-                className={`
-                  relative rounded-full px-4 py-2 text-[15px] font-medium
-                  transition-colors duration-300
-                  ${
-                    active
-                      ? "text-black dark:text-white"
-                      : "text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"
-                  }
-                `}
-              >
+            const navClass = `
+              relative rounded-full px-4 py-2 text-[15px] font-medium
+              transition-colors duration-300
+              ${
+                active
+                  ? "text-black dark:text-white"
+                  : "text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"
+              }
+            `;
+
+            const content = (
+              <>
                 {active && (
                   <motion.span
                     layoutId="navbar-pill"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 420,
+                      damping: 34,
+                    }}
                     className="absolute inset-0 rounded-full"
                     style={{
                       background: `rgb(${ACCENT_RGB} / 0.14)`,
@@ -128,30 +221,72 @@ export default function Navbar() {
                     }}
                   />
                 )}
-                <span className="relative z-10">{link.name}</span>
-              </Link>
+
+                <span className="relative z-10">
+                  {link.name}
+                </span>
+              </>
+            );
+
+            // Academic opens as a separate page
+            if (link.href) {
+              return (
+                <Link
+                  key={link.id}
+                  href={link.href}
+                  onMouseEnter={() =>
+                    cue({ type: "wave", text: link.say })
+                  }
+                  aria-current={active ? "page" : undefined}
+                  className={navClass}
+                >
+                  {content}
+                </Link>
+              );
+            }
+
+            // Homepage sections smooth scroll
+            return (
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => scrollToSection(link.id)}
+                onMouseEnter={() =>
+                  cue({ type: "wave", text: link.say })
+                }
+                aria-current={active ? "location" : undefined}
+                className={navClass}
+              >
+                {content}
+              </button>
             );
           })}
         </div>
 
         {/* RIGHT SIDE */}
         <div className="flex items-center gap-3">
-          {/* THEME TOGGLE (ONLY ON DESKTOP) */}
+          {/* THEME TOGGLE */}
           <div className="hidden md:flex">
             <ThemeToggle />
           </div>
 
-          {/* CTA (DESKTOP) */}
-          <Link
-            href="/contact"
-            aria-current={contactActive ? "page" : undefined}
-            onMouseEnter={() => cue({ type: "happy", text: "Say hi, he replies fast." })}
+          {/* HIRE ME */}
+          <button
+            type="button"
+            onClick={() => scrollToSection("contact")}
+            onMouseEnter={() =>
+              cue({
+                type: "happy",
+                text: "Say hi, he replies fast.",
+              })
+            }
             className="
               hidden md:inline-flex items-center justify-center
               rounded-full px-5 py-2.5 text-sm font-semibold text-white
               transition-transform duration-200
               hover:scale-[1.05] active:scale-95
-              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2
+              focus-visible:outline-none focus-visible:ring-2
+              focus-visible:ring-offset-2
             "
             style={{
               background: ACCENT,
@@ -159,10 +294,11 @@ export default function Navbar() {
             }}
           >
             Hire me
-          </Link>
+          </button>
 
           {/* MOBILE MENU BUTTON */}
           <button
+            type="button"
             onClick={() => setIsOpen((v) => !v)}
             className="
               md:hidden w-11 h-11 rounded-2xl
@@ -186,6 +322,7 @@ export default function Navbar() {
                   ${isOpen ? "rotate-45 top-[7px]" : ""}
                 `}
               />
+
               <span
                 className={`
                   absolute top-[7px] left-0 w-full h-[2px]
@@ -194,6 +331,7 @@ export default function Navbar() {
                   ${isOpen ? "opacity-0" : "opacity-100"}
                 `}
               />
+
               <span
                 className={`
                   absolute bottom-0 left-0 w-full h-[2px]
@@ -210,7 +348,10 @@ export default function Navbar() {
       {/* SCROLL PROGRESS */}
       <motion.div
         aria-hidden
-        style={{ scaleX: progress, background: ACCENT }}
+        style={{
+          scaleX: progress,
+          background: ACCENT,
+        }}
         className="absolute bottom-[-1px] left-0 h-[2px] w-full origin-left"
       />
 
@@ -233,37 +374,61 @@ export default function Navbar() {
           >
             <div className="px-6 py-6 flex flex-col gap-2">
               {navLinks.map((link) => {
-                const active = isActiveLink(pathname, link.href);
+                const active = activeSection === link.id;
 
-                return (
-                  <Link
-                    key={link.name}
-                    href={link.href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setIsOpen(false)}
-                  >
+                const mobileClass = `
+                  rounded-2xl px-5 py-4 font-medium text-left
+                  transition-colors duration-300
+                  ${
+                    active
+                      ? "text-white"
+                      : "text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/5"
+                  }
+                `;
+
+                const mobileStyle = active
+                  ? { background: ACCENT }
+                  : undefined;
+
+                // Academic opens as a separate page
+                if (link.href) {
+                  return (
                     <motion.div
+                      key={link.id}
                       whileTap={{ scale: 0.97 }}
-                      className={`
-                        rounded-2xl px-5 py-4 font-medium
-                        transition-colors duration-300
-                        ${
-                          active
-                            ? "text-white"
-                            : "text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/5"
-                        }
-                      `}
-                      style={active ? { background: ACCENT } : undefined}
                     >
-                      {link.name}
+                      <Link
+                        href={link.href}
+                        onClick={() => setIsOpen(false)}
+                        aria-current={active ? "page" : undefined}
+                        className={`block ${mobileClass}`}
+                        style={mobileStyle}
+                      >
+                        {link.name}
+                      </Link>
                     </motion.div>
-                  </Link>
+                  );
+                }
+
+                // Homepage sections smooth scroll
+                return (
+                  <motion.button
+                    key={link.id}
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => scrollToSection(link.id)}
+                    aria-current={active ? "location" : undefined}
+                    className={mobileClass}
+                    style={mobileStyle}
+                  >
+                    {link.name}
+                  </motion.button>
                 );
               })}
 
-              <Link
-                href="/contact"
-                onClick={() => setIsOpen(false)}
+              <button
+                type="button"
+                onClick={() => scrollToSection("contact")}
                 className="mt-2 rounded-2xl px-5 py-4 text-center font-semibold text-white"
                 style={{
                   background: ACCENT,
@@ -271,7 +436,7 @@ export default function Navbar() {
                 }}
               >
                 Hire me
-              </Link>
+              </button>
             </div>
           </motion.div>
         )}

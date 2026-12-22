@@ -4,29 +4,38 @@ import { useEffect, useState } from "react";
 import Loader from "./Loader";
 
 export default function ClientWrapper({ children }) {
-  const [loading, setLoading] = useState(true);
+  // null = not checked yet, true = show loader, false = show site
+  const [loading, setLoading] = useState(null);
 
   useEffect(() => {
-    // Match this with loader total animation time
-    const t = setTimeout(() => setLoading(false), 4300);
+    if (sessionStorage.getItem("loaderPlayed")) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+
+    const t = setTimeout(() => {
+      // saved only after it has actually played
+      sessionStorage.setItem("loaderPlayed", "true");
+      setLoading(false);
+    }, 4800); // 4s animation + 0.8s fade
 
     return () => clearTimeout(t);
   }, []);
 
   return (
     <>
-      {/* Portfolio stays mounted */}
       <div
         style={{
-          opacity: loading ? 0 : 1,
+          opacity: loading === false ? 1 : 0,
           transition: "opacity 0.6s ease",
         }}
       >
         {children}
       </div>
 
-      {/* Loader overlay */}
-      {loading && <Loader />}
+      {loading === true && <Loader />}
     </>
   );
 }
