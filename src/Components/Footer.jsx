@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { FaFacebookF, FaGithub, FaEnvelope } from "react-icons/fa";
 
@@ -18,12 +17,14 @@ const BRAND = {
   availability: "Available for freelance and collaboration",
 };
 
+// Each link points to a section id on the home page
 const NAV_LINKS = [
-  { name: "Home", href: "/" },
-  { name: "About", href: "/about" },
-  { name: "Projects", href: "/projects" },
-  { name: "Academic", href: "/academic" },
-  { name: "Contact", href: "/contact" },
+  { name: "Home", href: "/#hero" },
+  { name: "About", href: "/#about" },
+  { name: "Projects", href: "/#projects" },
+  { name: "Skills", href: "/#skills" },
+  { name: "Experience", href: "/#experience" },
+  { name: "Contact", href: "/#contact" },
 ];
 
 const EMAIL = "abdullah.web7072@gmail.com";
@@ -44,7 +45,7 @@ const SOCIALS = [
   },
   {
     label: "Contact form",
-    href: "/contact",
+    href: "/#contact",
     Icon: FaEnvelope,
     external: false,
   },
@@ -64,11 +65,7 @@ function LiveDot() {
 }
 
 export default function Footer() {
-  const pathname = usePathname();
   const reduce = useReducedMotion();
-
-  const isActive = (href) =>
-    href === "/" ? pathname === "/" : pathname?.startsWith(href);
 
   const backToTop = () =>
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
@@ -90,7 +87,7 @@ export default function Footer() {
           {/* BRAND */}
           <div>
             <Link
-              href="/"
+              href="/#hero"
               className="inline-block text-2xl font-extrabold tracking-tight text-[var(--foreground)]"
               aria-label="Abdullah, home"
             >
@@ -116,29 +113,17 @@ export default function Footer() {
               Navigate
             </h3>
             <ul className="mt-5 space-y-3">
-              {NAV_LINKS.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={`group relative inline-block text-sm transition-colors duration-300 ${
-                        active
-                          ? "text-accent-text"
-                          : "text-[var(--foreground)]/65 hover:text-[var(--foreground)]"
-                      }`}
-                    >
-                      {item.name}
-                      <span
-                        className={`absolute -bottom-1 left-0 h-px bg-accent transition-all duration-300 ${
-                          active ? "w-full" : "w-0 group-hover:w-full"
-                        }`}
-                      />
-                    </Link>
-                  </li>
-                );
-              })}
+              {NAV_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="group relative inline-block text-sm text-[var(--foreground)]/65 transition-colors duration-300 hover:text-[var(--foreground)]"
+                  >
+                    {item.name}
+                    <span className="absolute -bottom-1 left-0 h-px w-0 bg-accent transition-all duration-300 group-hover:w-full" />
+                  </Link>
+                </li>
+              ))}
             </ul>
           </nav>
 

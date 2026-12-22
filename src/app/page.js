@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
+import ContactSection from "@/Components/ContactSection";
 import {
   motion,
   useInView,
@@ -641,7 +642,7 @@ function ExperienceSection() {
               {STATUS.text}
             </p>
             <Link
-              href="/contact"
+              href="#contact"
               className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]/80 transition-colors duration-300 hover:text-accent-text"
             >
               Get in touch →
@@ -685,19 +686,7 @@ function ExperienceSection() {
 // Leave `email` or `linkedin` empty ("") to hide that row.
 // ------------------------------------------------------------
 
-const CONTACT = {
-  availability: "Open to freelance work and collaboration",
-  email: "", // e.g. "you@example.com" (adds an email row with a copy button)
-  linkedin: "", // e.g. "https://www.linkedin.com/in/your-handle"
-  github: "https://github.com/abdullahweb7072",
-  cv: "/Abdullah_Babar_CV.pdf",
-};
 
-const SERVICES = [
-  "Full-stack web applications",
-  "REST APIs and PostgreSQL databases",
-  "Animated, responsive React interfaces",
-];
 
 const ROW_CLASS =
   "group flex items-center gap-4 border-b border-[var(--foreground)]/10 py-5";
@@ -705,191 +694,9 @@ const ROW_CLASS =
 const ICON_BOX_CLASS =
   "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.04] text-lg text-[var(--foreground)]/80 transition-colors duration-300 group-hover:border-accent/40 group-hover:text-accent-text";
 
-const stripProtocol = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-function ChannelRow({ channel }) {
-  const { Icon, title, sub, href, download, external } = channel;
-  const linkProps = download
-    ? { download: true }
-    : external
-    ? { target: "_blank", rel: "noopener noreferrer" }
-    : {};
 
-  return (
-    <a href={href} {...linkProps} className={ROW_CLASS}>
-      <span className={ICON_BOX_CLASS}>
-        <Icon />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-[var(--foreground)]">{title}</span>
-        <span className="block truncate text-sm text-[var(--foreground)]/60">{sub}</span>
-      </span>
-      <span
-        aria-hidden
-        className="text-[var(--foreground)]/40 transition-all duration-300 group-hover:translate-x-1 group-hover:text-accent-text"
-      >
-        →
-      </span>
-    </a>
-  );
-}
 
-function EmailRow({ email }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(email);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard can be blocked; the mailto link still works.
-    }
-  };
-
-  return (
-    <div className={ROW_CLASS}>
-      <a href={`mailto:${email}`} className="flex min-w-0 flex-1 items-center gap-4">
-        <span className={ICON_BOX_CLASS}>
-          <FaEnvelope />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-[var(--foreground)]">Email</span>
-          <span className="block truncate text-sm text-[var(--foreground)]/60">{email}</span>
-        </span>
-      </a>
-      <button
-        type="button"
-        onClick={copy}
-        className="shrink-0 rounded-full border border-[var(--foreground)]/15 px-3.5 py-1.5 text-xs font-medium text-[var(--foreground)]/80 transition-colors duration-300 hover:border-accent/40 hover:text-accent-text"
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-      <span className="sr-only" aria-live="polite">
-        {copied ? "Email address copied" : ""}
-      </span>
-    </div>
-  );
-}
-
-function ContactSection() {
-  const reduce = useReducedMotion();
-
-  const channels = [
-    CONTACT.github && {
-      key: "github",
-      Icon: FaGithub,
-      title: "GitHub",
-      sub: stripProtocol(CONTACT.github),
-      href: CONTACT.github,
-      external: true,
-    },
-    CONTACT.linkedin && {
-      key: "linkedin",
-      Icon: FaLinkedinIn,
-      title: "LinkedIn",
-      sub: stripProtocol(CONTACT.linkedin),
-      href: CONTACT.linkedin,
-      external: true,
-    },
-    CONTACT.cv && {
-      key: "cv",
-      Icon: FaDownload,
-      title: "Résumé",
-      sub: "Download CV (PDF)",
-      href: CONTACT.cv,
-      download: true,
-    },
-  ].filter(Boolean);
-
-  return (
-    <section
-      id="contact"
-      className="relative mx-auto mt-28 max-w-6xl px-4 pb-24 sm:px-6 md:mt-40 md:pb-32"
-    >
-      <div className="pointer-events-none absolute left-1/2 top-0 hidden h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-accent/[0.06] blur-[110px] md:block transform-gpu" />
-
-      <motion.div
-        initial={{ opacity: 0, y: reduce ? 0 : 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: reduce ? 0 : 0.8, ease: SMOOTH_EASE }}
-        className="relative z-10 rounded-[32px] border border-[var(--foreground)]/10 bg-[var(--foreground)]/[0.03] p-7 sm:p-10 lg:p-14"
-      >
-        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16">
-          {/* LEFT: the pitch */}
-          <div>
-            <p className="mb-5 text-xs uppercase tracking-[0.35em] text-accent-text sm:text-sm">
-              Contact
-            </p>
-
-            <h2 className="text-4xl font-black leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-5xl md:text-6xl">
-              Have an idea? <span className="block">Let’s build it.</span>
-            </h2>
-
-            <p className="mt-6 max-w-lg text-base leading-relaxed text-[var(--foreground)]/70 sm:text-lg">
-              I take on full-stack projects from the first database schema to the
-              last animation. Tell me what you’re building and I’ll get back to you.
-            </p>
-
-            <ul className="mt-8 space-y-3">
-              {SERVICES.map((item) => (
-                <li
-                  key={item}
-                  className="flex items-center gap-3 text-sm text-[var(--foreground)]/80 sm:text-base"
-                >
-                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-10 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-              <Link
-                href="/contact"
-                className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-accent to-accent-2 px-7 py-3.5 font-semibold text-white shadow-[0_10px_30px_var(--accent-soft)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_15px_40px_var(--accent-soft)]"
-              >
-                Start a project →
-              </Link>
-
-              {CONTACT.availability && (
-                <div className="flex items-center gap-2.5 text-sm text-[var(--foreground)]/70">
-                  <LiveDot />
-                  {CONTACT.availability}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* RIGHT: other ways to reach me */}
-          <div>
-            <p className="mb-4 text-sm font-semibold text-[var(--foreground)]/60">
-              Other ways to reach me
-            </p>
-            <div className="border-t border-[var(--foreground)]/10">
-              {CONTACT.email && <EmailRow email={CONTACT.email} />}
-              {channels.map((channel, i) => (
-                <motion.div
-                  key={channel.key}
-                  initial={{ opacity: 0, y: reduce ? 0 : 12 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{
-                    delay: reduce ? 0 : 0.15 + i * 0.08,
-                    duration: reduce ? 0 : 0.6,
-                    ease: SMOOTH_EASE,
-                  }}
-                >
-                  <ChannelRow channel={channel} />
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </motion.div>
-    </section>
-  );
-}
 
 export default function Home() {
   const reduce = useReducedMotion();
@@ -988,7 +795,7 @@ export default function Home() {
                   </Link>
 
                   <Link
-                    href="/contact"
+                    href="#contact"
                     className="inline-flex items-center justify-center rounded-lg border border-accent px-6 py-3 font-semibold text-accent-text transition-all duration-300 hover:-translate-y-1 hover:bg-accent hover:text-white dark:text-white"
                   >
                     Contact Me →

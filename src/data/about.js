@@ -30,8 +30,8 @@ export const about = {
 
   // timezone: an IANA name, e.g. "Europe/London", "America/New_York", "Asia/Dubai".
   location: {
-    city: "Your city, Country", // TODO
-    timezone: "UTC", // TODO
+    city: "Multan, Pakistan", // TODO
+    timezone: "Asia/karachi", // TODO
     available: true,
     availableText: "Open to work", // TODO e.g. "Open to freelance and junior roles"
   },
